@@ -87,6 +87,15 @@ h3{margin:22px 0 6px}
 .imgbox{background:linear-gradient(160deg,#222838,#191d27);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
 .thumb{height:110px;border-radius:10px;background:#0b0d12 center/cover no-repeat;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
 .thumb.tiled{background-size:auto 60px;background-repeat:repeat}
+.search{display:flex;gap:8px;margin-bottom:10px}
+.search input{flex:1;font-size:16px;padding:11px 14px;background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:12px;font-family:inherit}
+.search input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(255,255,255,.06)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.chips button{padding:5px 11px;font-size:13px;border-radius:999px}
+.cover{width:100%;height:84px;object-fit:cover;border-radius:10px;margin-top:10px;opacity:.85}
+.os{margin-top:26px;padding:16px;border-radius:16px;border:1px solid var(--line);background:linear-gradient(160deg,#1f2433,#171a24)}
+.os h3{margin:0 0 6px}
+.os ol{margin:6px 0 12px;padding-left:20px;color:var(--muted)}
 .empty{color:var(--muted);text-align:center;padding:30px;border:2px dashed var(--line);border-radius:16px}
 
 .modal{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:24px;max-width:540px;width:100%;box-shadow:0 20px 60px #000a;animation:pop .3s cubic-bezier(.2,1.5,.4,1);text-align:center}
@@ -128,6 +137,7 @@ h3{margin:22px 0 6px}
     <button class="tile" data-go="lesson"><span class="ti">🎓</span><b>Leckék</b><small>Lépésről lépésre</small></button>
     <button class="tile" data-go="song"><span class="ti">🎵</span><b>Dalok</b><small>Beépített dalok</small></button>
     <button class="tile" data-go="mine"><span class="ti">📁</span><b>Saját dalaim</b><small>Elmentett MIDI fájlok</small></button>
+    <button class="tile" data-go="store"><span class="ti">🛒</span><b>Áruház</b><small>Több mint 100 000 dal</small></button>
     <button class="tile" data-go="instr"><span class="ti">🦆</span><b>Hangszerek</b><small>Zongora, kacsa, saját hang</small></button>
     <button class="tile" data-go="look"><span class="ti">🎨</span><b>Kinézet</b><small>Témák és saját képek</small></button>
     <button class="tile" data-go="free"><span class="ti">🎹</span><b>Szabad játék</b><small>Csak játssz!</small></button>
@@ -152,6 +162,22 @@ h3{margin:22px 0 6px}
     <input type="text" id="sndName" placeholder="Név, pl. Kutya" maxlength="24" aria-label="Név">
     <button id="recBtn" class="primary">🎙 Felvétel</button>
     <label class="btn">📂 Hangfájl<input type="file" id="sndFile" accept="audio/*" hidden></label>
+  </div>
+</div></section>
+
+<section class="screen" id="store" hidden><div class="panel">
+  <div class="phead"><button data-back>← Vissza</button><h2>🛒 Áruház</h2></div>
+  <form class="search" id="storeForm"><input type="search" id="storeQ" placeholder="Keress dalra, pl. Für Elise, Tetris, Mario…" aria-label="Keresés"><button class="primary">🔍 Keresés</button></form>
+  <div class="chips" id="chips"></div>
+  <p class="muted" id="storeInfo"></p>
+  <div class="grid" id="storeCards"></div>
+  <div class="row"><button id="storeMore" hidden>Továbbiak ↓</button></div>
+  <p class="muted" style="font-size:12px">A dalok a <a href="https://bitmidi.com" target="_blank" rel="noopener" style="color:inherit">BitMidi</a> nyilvános gyűjteményéből jönnek. Kattints egy dalra: egy mozdulattal letöltődik, és bekerül a Saját dalaid közé.</p>
+  <div class="os">
+    <h3>🌐 Online Sequencer</h3>
+    <p class="muted" style="margin:0">Az Online Sequencer nem engedi, hogy más appok közvetlenül keressenek rajta, ezért így működik:</p>
+    <ol><li>Nyisd meg az oldalt, és keresd meg a dalt.</li><li>A dal oldalán kattints az <b>Export MIDI</b> gombra.</li><li>Válts vissza ide: az app magától átveszi a letöltött fájlt a Letöltések mappából.</li></ol>
+    <div class="addrow"><button id="osOpen" class="primary">🌐 Online Sequencer megnyitása</button><button id="dlBtn"></button><span id="dlStatus" class="muted"></span></div>
   </div>
 </div></section>
 
@@ -327,10 +353,11 @@ function saveBest(id, s) { if (s > (best[id] || 0)) { best[id] = s; store.set('z
 
 // IndexedDB: elmentett MIDI fájlok és saját hangok
 const dbp = new Promise((res, rej) => {
-  const r = indexedDB.open('zongora-tanulo', 1);
+  const r = indexedDB.open('zongora-tanulo', 2);
   r.onupgradeneeded = () => {
-    r.result.createObjectStore('songs', { keyPath: 'id', autoIncrement: true });
-    r.result.createObjectStore('sounds', { keyPath: 'id', autoIncrement: true });
+    const db = r.result;
+    for (const s of ['songs', 'sounds']) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, { keyPath: 'id', autoIncrement: true });
+    if (!db.objectStoreNames.contains('kv')) db.createObjectStore('kv'); // pl. a Letöltések mappa engedélye
   };
   r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
 });
@@ -344,6 +371,8 @@ async function idb(name, mode, fn) {
 const dbAll = s => idb(s, 'readonly', st => st.getAll());
 const dbPut = (s, v) => idb(s, 'readwrite', st => st.put(v));
 const dbDel = (s, k) => idb(s, 'readwrite', st => st.delete(k));
+const kvGet = k => idb('kv', 'readonly', st => st.get(k));
+const kvSet = (k, v) => idb('kv', 'readwrite', st => v === undefined ? st.delete(k) : st.put(v, k));
 
 // ================= állapot =================
 let notes = [], dur = 0, t = 0, next = 0, missIdx = 0, playing = false, wait = true, sound = true, speed = 1, labels = true;
@@ -694,7 +723,7 @@ addEventListener('keyup', e => {
 addEventListener('blur', () => Object.keys(pcDown).forEach(c => dispatchEvent(new KeyboardEvent('keyup', { code: c }))));
 
 // ================= képernyők =================
-const SCREENS = ['home', 'browse', 'instr', 'look', 'intro', 'result'];
+const SCREENS = ['home', 'browse', 'instr', 'look', 'store', 'intro', 'result'];
 const openScreen = () => SCREENS.find(id => !$(id).hidden);
 let browseKind = 'lesson', instrFrom = 'home';
 function show(id) {
@@ -704,7 +733,7 @@ function show(id) {
 }
 function goBack() {
   const s = openScreen();
-  if (s === 'browse' || s === 'look') show('home');
+  if (s === 'browse' || s === 'look' || s === 'store') show('home');
   else if (s === 'instr') show(instrFrom);
   else if (s === 'intro' || s === 'result') current?.kind ? openBrowse(current.kind) : show('home');
   else if (s === 'home' && (notes.length || current === null)) show(null);
@@ -716,6 +745,7 @@ document.querySelectorAll('.tile').forEach(b => b.onclick = () => {
   if (g === 'free') { load([], null); show(null); toast('🎹 Szabad játék: játssz bármit!'); }
   else if (g === 'instr') { instrFrom = 'home'; renderInstr(); show('instr'); }
   else if (g === 'look') { renderLook(); show('look'); }
+  else if (g === 'store') openStore();
   else openBrowse(g);
 });
 $('menuBtn').onclick = () => show('home');
@@ -786,12 +816,13 @@ async function openBrowse(kind) {
 }
 
 // ---- saját MIDI fájlok ----
-async function saveMidi(file) {
+async function saveMidi(file, extra = {}) {
   const data = await file.arrayBuffer();
   let notesOf;
   try { notesOf = midiNotes(new Midi(data)); } catch { toast(`⚠ ${file.name}: nem érvényes MIDI fájl`); return null; }
+  if (!notesOf.length) { toast(`⚠ ${file.name}: nincs benne lejátszható hang`); return null; }
   const rec = { name: file.name.replace(/\.midi?$/i, ''), data, added: Date.now(), count: notesOf.length,
-    dur: notesOf.reduce((d, n) => Math.max(d, n.time + n.duration), 0), fit: fitBase(notesOf) !== null };
+    dur: notesOf.reduce((d, n) => Math.max(d, n.time + n.duration), 0), fit: fitBase(notesOf) !== null, ...extra };
   try { rec.id = await dbPut('songs', rec); } catch { toast('⚠ Nem sikerült elmenteni.'); return null; }
   return rec;
 }
@@ -857,6 +888,102 @@ $('recBtn').onclick = async () => {
   r.start(); $('recBtn').textContent = '⏹ Leállítás'; $('recBtn').classList.add('rec');
   setTimeout(() => r.state === 'recording' && r.stop(), 3000);
 };
+
+// ---- áruház: BitMidi nyilvános API (böngészőből is engedélyezett) ----
+const BM = 'https://bitmidi.com';
+let storeQuery = '', storePage = 0, owned = new Map();
+const cleanName = s => s.replace(/\.midi?$/i, '').replace(/[_]+/g, ' ').trim();
+const SUGGEST = ['Für Elise', 'Moonlight Sonata', 'Turkish March', 'Canon in D', 'Tetris', 'Mario', 'Zelda', 'Pokemon', 'Minecraft', 'Star Wars', 'Harry Potter', 'Pirates'];
+for (const s of SUGGEST) {
+  const b = document.createElement('button'); b.type = 'button'; b.textContent = s;
+  b.onclick = () => { blip(); $('storeQ').value = s; storeSearch(s); };
+  $('chips').append(b);
+}
+async function openStore() {
+  show('store');
+  if (!$('storeCards').children.length) storeSearch('piano'); // a népszerűségi lista nem érhető el böngészőből, ezért zongoradarabokkal indulunk
+}
+async function storeSearch(q, more = false) {
+  storeQuery = q; storePage = more ? storePage + 1 : 0;
+  if (!more) { $('storeCards').innerHTML = ''; $('storeInfo').textContent = '⏳ Keresés…'; }
+  $('storeMore').hidden = true;
+  try { owned = new Map((await dbAll('songs')).filter(r => r.source).map(r => [r.source, r])); } catch {}
+  let res;
+  try {
+    const r = await fetch(`${BM}/api/midi/search?q=${encodeURIComponent(q || 'piano')}&page=${storePage}&pageSize=24`);
+    if (!r.ok) throw new Error(r.status);
+    res = (await r.json()).result;
+  } catch { $('storeInfo').textContent = '⚠ Az áruház most nem érhető el. Van internet?'; return; }
+  $('storeInfo').textContent = !q || q === 'piano' ? '🎹 Zongoradarabok – vagy keress bármire!' : `${res.total ?? res.results.length} találat erre: „${q}”`;
+  if (!res.results.length && !more) $('storeInfo').textContent = `Nincs találat erre: „${q}”. Próbáld angolul vagy más szóval!`;
+  for (const it of res.results) $('storeCards').append(storeCard(it));
+  $('storeMore').hidden = !(res.pageTotal ? storePage + 1 < res.pageTotal : res.results.length === 24);
+}
+function storeCard(it) {
+  const src = 'bitmidi:' + it.id, have = owned.get(src);
+  let extra;
+  if (it.image) { extra = document.createElement('img'); extra.className = 'cover'; extra.loading = 'lazy'; extra.alt = ''; extra.src = BM + it.image; }
+  return makeCard({
+    emoji: '🎵', title: cleanName(it.name), desc: `▶ ${Number(it.plays || 0).toLocaleString('hu-HU')} lejátszás`, extra,
+    stars: have ? best['midi:' + have.id] || 0 : undefined,
+    badges: [have ? { text: '✔ Megvan – játszd le!' } : { text: '⬇ Letöltés egy kattintással', cls: 'warn' }],
+    onClick: () => have ? openMine(have) : downloadSong(it),
+  });
+}
+let downloading = false;
+async function downloadSong(it) {
+  if (downloading) return;
+  downloading = true; toast(`⬇ Letöltés: ${cleanName(it.name)}…`);
+  try {
+    const r = await fetch(BM + it.downloadUrl);
+    if (!r.ok) throw new Error(r.status);
+    const rec = await saveMidi(new File([await r.arrayBuffer()], it.name), { source: 'bitmidi:' + it.id });
+    if (rec) { toast(`💾 Elmentve: ${rec.name}`); blip(880, 0.15, 0.07); openMine(rec); }
+  } catch { toast('⚠ Nem sikerült letölteni a dalt.'); }
+  downloading = false;
+}
+$('storeForm').onsubmit = e => { e.preventDefault(); $('storeQ').blur(); storeSearch($('storeQ').value.trim()); };
+$('storeMore').onclick = () => storeSearch(storeQuery, true);
+
+// ---- Online Sequencer segéd: a Letöltések mappába érkező új MIDI fájlokat magától átveszi ----
+let dlDir = null, dlPerm = 'prompt', scanning = false;
+$('osOpen').onclick = () => window.open('https://onlinesequencer.net/sequences', '_blank', 'noopener');
+function renderOS() {
+  const b = $('dlBtn');
+  if (!window.showDirectoryPicker) { b.hidden = true; $('dlStatus').textContent = 'Az automatikus átvételhez Chrome vagy Edge kell; addig húzd ide a letöltött fájlt.'; return; }
+  if (!dlDir) { b.textContent = '📂 Letöltések mappa összekapcsolása'; $('dlStatus').textContent = 'Egyszer kell beállítani.'; }
+  else if (dlPerm !== 'granted') { b.textContent = '🔓 Mappafigyelés bekapcsolása'; $('dlStatus').textContent = `Mappa: ${dlDir.name} – a böngésző újra engedélyt kér.`; }
+  else { b.textContent = '✕ Leválasztás'; $('dlStatus').textContent = `✔ Figyelem a(z) „${dlDir.name}” mappát – az új MIDI fájlok maguktól bekerülnek.`; }
+}
+$('dlBtn').onclick = async () => {
+  if (dlDir && dlPerm === 'granted') { dlDir = null; await kvSet('dlDir'); renderOS(); return; }
+  if (dlDir) { await scanDownloads(true); return; }
+  try { dlDir = await showDirectoryPicker({ id: 'zt-downloads', startIn: 'downloads', mode: 'read' }); } catch { return; }
+  dlPerm = 'granted'; store.set('zt-dlSince', Date.now()); // csak az ezután letöltött fájlokat vesszük át
+  try { await kvSet('dlDir', dlDir); } catch {}
+  renderOS(); toast('✔ Letöltések mappa összekapcsolva');
+};
+async function scanDownloads(interactive) {
+  if (!dlDir || scanning) return;
+  scanning = true;
+  try {
+    dlPerm = await dlDir.queryPermission({ mode: 'read' });
+    if (dlPerm !== 'granted' && interactive) dlPerm = await dlDir.requestPermission({ mode: 'read' });
+    renderOS();
+    if (dlPerm !== 'granted') return;
+    const since = store.get('zt-dlSince', Date.now()), files = [];
+    let newest = since;
+    for await (const h of dlDir.values()) {
+      if (h.kind !== 'file' || !/\.midi?$/i.test(h.name)) continue;
+      const f = await h.getFile();
+      if (f.lastModified > since) { files.push(f); newest = Math.max(newest, f.lastModified); }
+    }
+    if (files.length) { store.set('zt-dlSince', newest); await addMidiFiles(files); }
+  } catch { } finally { scanning = false; }
+}
+addEventListener('focus', () => scanDownloads(false));
+document.addEventListener('visibilitychange', () => { if (!document.hidden) scanDownloads(false); });
+kvGet('dlDir').then(h => { if (h) { dlDir = h; scanDownloads(false); } renderOS(); }).catch(renderOS);
 
 // ---- kinézet ----
 function renderLook() {
