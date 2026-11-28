@@ -105,7 +105,8 @@ h3{margin:22px 0 6px}
   <button id="labels" class="on" title="Feliratok a billentyűkön és a hangjegyeken">🔤</button>
   <button id="instrBtn" title="Hangszer választása"></button>
   <span class="group" title="A gép billentyűzetének hangtartománya (← / →)">⌨
-    <button id="octDown" aria-label="Oktávval lejjebb">◀</button><b id="oct"></b><button id="octUp" aria-label="Oktávval feljebb">▶</button></span>
+    <button id="octDown" aria-label="Oktávval lejjebb">◀</button><b id="oct"></b><button id="octUp" aria-label="Oktávval feljebb">▶</button>
+    <button id="autoOct" title="Dal közben automatikusan oda váltja az oktávot, ahol a következő hangok vannak">Auto</button></span>
   <label>Tempó <input type="range" id="speed" min="0.25" max="1.5" step="0.05" value="1"> <span id="speedv">100%</span></label>
   <input type="range" id="seek" min="0" max="1" step="0.001" value="0" aria-label="Pozíció a dalban">
 </header>
@@ -540,6 +541,25 @@ $('octDown').onclick = () => shiftOct(-1);
 $('octUp').onclick = () => shiftOct(1);
 showOct();
 
+// automatikus oktávváltás: dal közben úgy állítja a gépi billentyűzetet, hogy a következő hangok mind elérhetők legyenek
+let autoOct = store.get('zt-autooct', true), octFlash = 0;
+$('autoOct').classList.toggle('on', autoOct);
+$('autoOct').onclick = () => { autoOct = !autoOct; store.set('zt-autooct', autoOct); $('autoOct').classList.toggle('on', autoOct); };
+function autoOctave() {
+  for (const win of [2, 1, 0.4]) { // ha 2 mp-nyi hang nem fér el, rövidebb előretekintéssel próbálja
+    let lo = HI, hi = LO;
+    for (let i = missIdx; i < notes.length && notes[i].time <= t + win; i++) {
+      if (hit.has(i)) continue;
+      lo = Math.min(lo, notes[i].midi); hi = Math.max(hi, notes[i].midi);
+    }
+    if (lo > hi || (lo >= base && hi <= base + 31)) return; // nincs közelgő hang, vagy már minden elérhető
+    let nb = null;
+    for (let b = 12; b <= 84; b += 12)
+      if (lo >= b && hi <= b + 31 && (nb === null || Math.abs(b - base) < Math.abs(nb - base))) nb = b;
+    if (nb !== null) { base = nb; showOct(); octFlash = 1; return; }
+  }
+}
+
 const pcDown = {}; // lenyomott gépi billentyű -> {m, release}, hogy oktávváltás után is a jó hangot engedje el
 addEventListener('keydown', e => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
@@ -816,6 +836,7 @@ function frame(now) {
     if (t > dur + 0.6) { setPlaying(false); if (scoring) showResult(); }
     $('seek').value = dur ? Math.max(0, t) / dur : 0;
   }
+  if (autoOct && notes.length) autoOctave();
   if (isWaiting && !waiting) waitStart = now;
   waiting = isWaiting;
   draw(dt);
@@ -946,6 +967,12 @@ function draw(dt) {
       ctx.fillStyle = '#ffcf5a'; ctx.font = `800 ${Math.round(32 * (1 + comboPop * 0.35))}px ${FONT}`;
       ctx.fillText(`${score.combo}×`, W / 2, 48);
       ctx.font = `600 12px ${FONT}`; ctx.fillStyle = '#8d95a5'; ctx.fillText('sorozat', W / 2, 66);
+    }
+    if (octFlash > 0) { // jelzi, hogy a gépi billentyűk új oktávra kerültek
+      octFlash = Math.max(0, octFlash - dt * 0.8);
+      ctx.globalAlpha = Math.min(1, octFlash * 2); ctx.fillStyle = '#7fa3ff'; ctx.font = `800 ${Math.round(20 + octFlash * 6)}px ${FONT}`;
+      ctx.fillText(`⌨ Oktávváltás: ${rangeText()}`, W / 2, 96);
+      ctx.globalAlpha = 1;
     }
     if (waiting) {
       ctx.fillStyle = '#ffcf5a'; ctx.font = `800 17px ${FONT}`;
