@@ -13,4 +13,9 @@ Chrome-ban vagy Edge-ben a címsor jobb oldalán lévő **Telepítés** ikonnal 
 - Megvár mód, tempóállítás, feliratok a billentyűkön
 
 ## Billentyűzet
-Alsó sor: `Y S X D C V G B H N J M` (C3-tól) · felső sor: `Q 2 W 3 E R 5 T 6 Z 7 U I` (C4-től) · `←` / `→`: oktávváltás · Szóköz: indítás vagy szünet
+Zongoraszerű kiosztás: egy betűsor = fehér billentyűk sorban, a fölötte lévő sor = a fekete billentyűk.
+
+- **Jobb kéz** (Q = középső C, C4–G5): fehér `Q W E R T Z U I O P Ő Ú`, fekete `2 3 5 6 7 9 Ö Ó`
+- **Bal kéz** (F2–H3, közvetlenül a jobb kéz alatt): fehér `Í Y X C V B N M , . -` (V = C3), fekete `A S D G H K L É`
+
+Egyszerre kb. 3,3 oktáv szól; dal közben az app magától oktávot vált, így mind a 88 billentyű elérhető. `←` / `→`: kézi oktávváltás · Szóköz: indítás vagy szünet

@@ -232,7 +232,7 @@ const LIB = [
     text: 'A dallamok nem mindig lépnek szomszédos hangra. Maradj öt ujjas állásban, és ugorj: C-ről E-re (terc) vagy C-ről G-re (kvint). A kezed ne mozduljon, csak az ujjaid!' + FINGERS,
     tracks: ['C4/1 E4/3 G4/5 E4/3 C4/1:2 D4/2 F4/4 E4/3 D4/2 C4/1:2 G4/5 E4/3 C4/1:2'] },
   { id: 'l4', kind: 'lesson', title: '4. Bal kéz a mélyben', bpm: 80, wait: true,
-    text: 'A bal kéz általában a mélyebb hangokat játssza. A bal kéznél fordított az ujjrend: a kisujjad (5) van a C-n, a hüvelykujjad (1) a G-n. Gépen az alsó sor: <b>Y X C V B</b>.',
+    text: 'A bal kéz általában a mélyebb hangokat játssza. A bal kéznél fordított az ujjrend: a kisujjad (5) van a C-n, a hüvelykujjad (1) a G-n. Gépen az alsó sor: <b>V B N M ,</b> – a bal kéz a gépen is ott van, ahol a zongorán lesz, közvetlenül a jobb kéz alatt.',
     tracks: ['', 'C3/5 D3/4 E3/3 F3/2 G3/1:2 F3/2 E3/3 D3/4 C3/5:2 G3/1:2 C3/5:2'] },
   { id: 'l5', kind: 'lesson', title: '5. Hosszú és rövid hangok', bpm: 80, wait: true,
     text: 'A hangjegy hossza azt mutatja, meddig kell nyomva tartanod a billentyűt. A hosszú csíkokat tartsd lenyomva, a rövideket csak érintsd meg. Figyeld a gyors négyest a végén!' + FINGERS,
@@ -334,14 +334,14 @@ function midiNotes(midi) {
   return list;
 }
 
-// melyik oktávtól fér el az egész dal a gép billentyűzetén (32 hang); null, ha sehogy
+// melyik oktávtól fér el az egész dal a gép billentyűzetén (39 hang: base-7 … base+31); null, ha sehogy
 function fitBase(list) {
   if (!list.length) return null;
   let lo = HI, hi = LO;
   for (const n of list) { lo = Math.min(lo, n.midi); hi = Math.max(hi, n.midi); }
-  if (lo >= 48 && hi <= 79) return 48; // az alapállás (Q = C4) az elsődleges, erre hivatkoznak a leckék
-  const b = Math.floor(lo / 12) * 12;
-  return hi <= b + 31 && b >= 12 && b <= 84 ? b : null;
+  if (lo >= 41 && hi <= 79) return 48; // az alapállás (Q = C4) az elsődleges, erre hivatkoznak a leckék
+  const b = Math.max(12, Math.ceil((hi - 31) / 12) * 12); // a legkisebb oktáv, amelyben a legmagasabb hang még elfér
+  return lo >= b - 7 && b <= 84 ? b : null;
 }
 
 // ================= tárolás =================
@@ -659,21 +659,23 @@ if (!navigator.requestMIDIAccess) {
   }, () => $('status').textContent = 'A MIDI-hozzáférést elutasították');
 }
 
-// gép billentyűzete, fizikai pozíció szerint: alsó két sor = alsó oktáv, felső két sor (számokkal) = felső oktávok
+// gép billentyűzete zongoraszerűen, fizikai pozíció szerint: egy betűsor = fehér billentyűk sorban, a fölötte lévő sor = feketék.
+// Bal kéz: alsó sor (Í Y X C V B N M , . -) + középső sor; jobb kéz: Q-sor + számsor. A két kéz átfedés nélkül folytatja egymást.
 const PC = {};
-['KeyZ', 'KeyS', 'KeyX', 'KeyD', 'KeyC', 'KeyV', 'KeyG', 'KeyB', 'KeyH', 'KeyN', 'KeyJ', 'KeyM',
- 'Comma', 'KeyL', 'Period', 'Semicolon', 'Slash'].forEach((c, i) => PC[c] = i);
+['IntlBackslash', 'KeyA', 'KeyZ', 'KeyS', 'KeyX', 'KeyD', 'KeyC', 'KeyV', 'KeyG', 'KeyB', 'KeyH', 'KeyN', 'KeyM',
+ 'KeyK', 'Comma', 'KeyL', 'Period', 'Semicolon', 'Slash'].forEach((c, i) => PC[c] = i - 7); // Í = F2 … V = C3 … - = H3
 ['KeyQ', 'Digit2', 'KeyW', 'Digit3', 'KeyE', 'KeyR', 'Digit5', 'KeyT', 'Digit6', 'KeyY', 'Digit7', 'KeyU',
- 'KeyI', 'Digit9', 'KeyO', 'Digit0', 'KeyP', 'BracketLeft', 'Equal', 'BracketRight'].forEach((c, i) => PC[c] = 12 + i);
-const CODE_AT = {}; for (const [c, o] of Object.entries(PC)) CODE_AT[o] = c; // átfedésnél a felső sor felirata látszik
+ 'KeyI', 'Digit9', 'KeyO', 'Digit0', 'KeyP', 'BracketLeft', 'Equal', 'BracketRight'].forEach((c, i) => PC[c] = 12 + i); // Q = C4 … Ú = G5
+const KB_LO = -7, KB_HI = 31; // a gépi billentyűzet tartománya base-hez képest
+const CODE_AT = {}; for (const [c, o] of Object.entries(PC)) CODE_AT[o] = c;
 // feliratok: a böngésző megmondja a valódi kiosztást; ha nem, magyar QWERTZ-t feltételezünk
-const HU = { KeyZ: 'Y', KeyY: 'Z', Comma: ',', Period: '.', Semicolon: 'É', Slash: '-', Digit0: 'Ö', BracketLeft: 'Ő', Equal: 'Ó', BracketRight: 'Ú' };
+const HU = { IntlBackslash: 'Í', KeyZ: 'Y', KeyY: 'Z', Comma: ',', Period: '.', Semicolon: 'É', Slash: '-', Digit0: 'Ö', BracketLeft: 'Ő', Equal: 'Ó', BracketRight: 'Ú' };
 let layoutMap;
 navigator.keyboard?.getLayoutMap?.().then(m => layoutMap = m, () => {});
 const keyChar = c => (layoutMap?.get(c) ?? HU[c] ?? c.replace(/^(Key|Digit)/, '')).toUpperCase();
 
-let base = 48; // az alsó sor C-je (C3); 12..84 között váltható, így mind a 88 billentyű elérhető
-const rangeText = () => noteName(Math.max(LO, base)) + '–' + noteName(Math.min(HI, base + 31));
+let base = 48; // a V billentyű hangja (C3); 12..84 között váltható, így mind a 88 billentyű elérhető
+const rangeText = () => noteName(Math.max(LO, base + KB_LO)) + '–' + noteName(Math.min(HI, base + KB_HI));
 const showOct = () => $('oct').textContent = rangeText();
 const shiftOct = d => { base = Math.min(84, Math.max(12, base + d * 12)); showOct(); };
 $('octDown').onclick = () => shiftOct(-1);
@@ -691,10 +693,10 @@ function autoOctave() {
       if (hit.has(i)) continue;
       lo = Math.min(lo, notes[i].midi); hi = Math.max(hi, notes[i].midi);
     }
-    if (lo > hi || (lo >= base && hi <= base + 31)) return; // nincs közelgő hang, vagy már minden elérhető
+    if (lo > hi || (lo >= base + KB_LO && hi <= base + KB_HI)) return; // nincs közelgő hang, vagy már minden elérhető
     let nb = null;
     for (let b = 12; b <= 84; b += 12)
-      if (lo >= b && hi <= b + 31 && (nb === null || Math.abs(b - base) < Math.abs(nb - base))) nb = b;
+      if (lo >= b + KB_LO && hi <= b + KB_HI && (nb === null || Math.abs(b - base) < Math.abs(nb - base))) nb = b;
     if (nb !== null) { base = nb; showOct(); octFlash = 1; return; }
   }
 }
