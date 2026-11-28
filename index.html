@@ -170,6 +170,7 @@ h3{margin:22px 0 6px}
   <form class="search" id="storeForm"><input type="search" id="storeQ" placeholder="Keress dalra, pl. Für Elise, Tetris, Mario…" aria-label="Keresés"><button class="primary">🔍 Keresés</button></form>
   <div class="chips" id="chips"></div>
   <p class="muted" id="storeInfo"></p>
+  <div class="row" style="justify-content:flex-start;margin:0 0 12px"><button id="osSearch" class="primary" hidden></button></div>
   <div class="grid" id="storeCards"></div>
   <div class="row"><button id="storeMore" hidden>Továbbiak ↓</button></div>
   <p class="muted" style="font-size:12px">A dalok a <a href="https://bitmidi.com" target="_blank" rel="noopener" style="color:inherit">BitMidi</a> nyilvános gyűjteményéből jönnek. Kattints egy dalra: egy mozdulattal letöltődik, és bekerül a Saját dalaid közé.</p>
@@ -903,22 +904,64 @@ async function openStore() {
   show('store');
   if (!$('storeCards').children.length) storeSearch('piano'); // a népszerűségi lista nem érhető el böngészőből, ezért zongoradarabokkal indulunk
 }
+// gyakori magyar címek és szavak angolul, mert a BitMidi angol nevekkel tárolja a dalokat
+const HU_EN = {
+  'holdfény szonáta': 'moonlight sonata', 'holdfény': 'moonlight', 'szonáta': 'sonata', 'török induló': 'turkish march', 'induló': 'march',
+  'kánon': 'canon', 'karácsonyi': 'christmas', 'karácsony': 'christmas', 'boldog születésnapot': 'happy birthday', 'születésnap': 'birthday',
+  'keringő': 'waltz', 'altatódal': 'lullaby', 'bölcsődal': 'lullaby', 'csillagok háborúja': 'star wars', 'karib-tenger kalózai': 'pirates of the caribbean',
+  'kalózok': 'pirates', 'örömóda': 'ode to joy', 'menüett': 'minuet', 'szimfónia': 'symphony', 'nyitány': 'overture', 'főcímdal': 'theme',
+  'pókember': 'spiderman', 'jégvarázs': 'frozen', 'oroszlánkirály': 'lion king', 'zongora': 'piano', 'csillag': 'star', 'téma': 'theme',
+};
+const STOP = new Set(['the', 'and', 'from', 'theme', 'song', 'piano', 'music', 'for', 'von', 'dal', 'zene']);
+const deaccent = s => s.normalize('NFD').replace(/[̀-ͯ]/g, '');
+function searchVariants(q) { // az eredeti, a lefordított, majd a leghosszabb szavak külön
+  let t = q.toLowerCase();
+  for (const [hu, en] of Object.entries(HU_EN).sort((a, b) => b[0].length - a[0].length)) t = t.split(hu).join(en);
+  const words = deaccent(t).split(/[\s\-–_,.:!?'"()]+/).filter(w => w.length >= 3 && !STOP.has(w)).sort((a, b) => b.length - a.length);
+  return [...new Set([q, t, deaccent(t), ...words].map(s => s.trim()).filter(Boolean))].slice(0, 6);
+}
+async function bmSearch(q, page) { // egyszer újrapróbálja, ha a hálózat vagy a szerver épp hibázik
+  for (let k = 0; k < 2; k++) {
+    try {
+      const r = await fetch(`${BM}/api/midi/search?q=${encodeURIComponent(q)}&page=${page}&pageSize=24`);
+      if (r.ok) return (await r.json()).result;
+    } catch {}
+    await new Promise(res => setTimeout(res, 700));
+  }
+  throw new Error('net');
+}
+let storeReq = 0;
 async function storeSearch(q, more = false) {
-  storeQuery = q; storePage = more ? storePage + 1 : 0;
-  if (!more) { $('storeCards').innerHTML = ''; $('storeInfo').textContent = '⏳ Keresés…'; }
+  const my = ++storeReq; // ha közben új keresés indul, a régi eredményét eldobjuk
+  q = q || 'piano';
+  if (!more) { storePage = 0; $('storeCards').innerHTML = ''; $('storeInfo').textContent = '⏳ Keresés…'; $('osSearch').hidden = true; }
+  else storePage++;
   $('storeMore').hidden = true;
   try { owned = new Map((await dbAll('songs')).filter(r => r.source).map(r => [r.source, r])); } catch {}
   let res;
   try {
-    const r = await fetch(`${BM}/api/midi/search?q=${encodeURIComponent(q || 'piano')}&page=${storePage}&pageSize=24`);
-    if (!r.ok) throw new Error(r.status);
-    res = (await r.json()).result;
-  } catch { $('storeInfo').textContent = '⚠ Az áruház most nem érhető el. Van internet?'; return; }
-  $('storeInfo').textContent = !q || q === 'piano' ? '🎹 Zongoradarabok – vagy keress bármire!' : `${res.total ?? res.results.length} találat erre: „${q}”`;
-  if (!res.results.length && !more) $('storeInfo').textContent = `Nincs találat erre: „${q}”. Próbáld angolul vagy más szóval!`;
+    if (more) res = await bmSearch(storeQuery, storePage);
+    else for (const v of searchVariants(q)) {
+      res = await bmSearch(v, 0);
+      if (my !== storeReq) return;
+      storeQuery = v;
+      if (res.results.length) break;
+    }
+  } catch { if (my === storeReq) $('storeInfo').textContent = '⚠ Az áruház most nem érhető el. Van internet? Próbáld újra pár másodperc múlva.'; return; }
+  if (my !== storeReq) return;
+  if (!more) {
+    const n = res.total ?? res.results.length;
+    $('storeInfo').textContent = q === 'piano' ? '🎹 Zongoradarabok – vagy keress bármire!'
+      : !res.results.length ? `Nincs ilyen dal a BitMidi gyűjteményében: „${q}”. Ez főleg régebbi dalokat tartalmaz – az újabbakat keresd az Online Sequenceren!`
+      : storeQuery === q ? `${n} találat erre: „${q}”`
+      : `Pontos találat nem volt erre: „${q}”, ezért erre kerestem: „${storeQuery}” (${n} találat)`;
+    if (q !== 'piano') { $('osSearch').textContent = `🌐 Keresés az Online Sequenceren: „${q}”`; $('osSearch').hidden = false; }
+  }
   for (const it of res.results) $('storeCards').append(storeCard(it));
   $('storeMore').hidden = !(res.pageTotal ? storePage + 1 < res.pageTotal : res.results.length === 24);
 }
+// az Online Sequencernek nincs nyilvános keresője, ezért egy webes keresést indítunk az oldalára szűkítve
+$('osSearch').onclick = () => window.open(`https://duckduckgo.com/?q=${encodeURIComponent('site:onlinesequencer.net ' + deaccent($('storeQ').value.trim()))}`, '_blank', 'noopener');
 function storeCard(it) {
   const src = 'bitmidi:' + it.id, have = owned.get(src);
   let extra;
