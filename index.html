@@ -21,7 +21,7 @@ button,label.btn{background:var(--panel2);color:var(--text);border:1px solid var
 button:hover,label.btn:hover{background:#262c3a}
 button:active,label.btn:active{transform:scale(.93)}
 button.on{background:var(--accent);border-color:var(--accent);box-shadow:0 0 16px #5b8cff55}
-.primary{background:linear-gradient(180deg,#6b98ff,#4a78f0)!important;border-color:#4a78f0!important;box-shadow:0 4px 14px #4a78f044}
+.primary{background:linear-gradient(180deg,rgba(255,255,255,.14),rgba(0,0,0,.08)),var(--accent)!important;border-color:var(--accent)!important;box-shadow:0 4px 14px rgba(0,0,0,.3)}
 button:focus-visible,label.btn:focus-within,.card:focus-visible,.tile:focus-visible{outline:2px solid var(--warn);outline-offset:2px}
 .group{display:inline-flex;gap:4px;align-items:center}
 .group button{padding:7px 9px}
@@ -79,6 +79,14 @@ h3{margin:22px 0 6px}
 .addrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .rec{background:var(--bad)!important;border-color:var(--bad)!important;animation:pulse 1s infinite}
 @keyframes pulse{50%{box-shadow:0 0 0 8px #ff5d6c22}}
+.badges{display:flex;flex-wrap:wrap;gap:6px}
+.badge.lvl1{background:#3ecf8e22;color:var(--good)}.badge.lvl2{background:#ffcf5a22;color:var(--warn)}.badge.lvl3{background:#ff5d6c22;color:var(--bad)}
+.swatch{height:70px;border-radius:12px;margin-top:10px;display:flex;align-items:flex-end;gap:6px;padding:8px 10px 0;overflow:hidden;border:1px solid #ffffff14}
+.swatch i{flex:1;border-radius:5px 5px 0 0;box-shadow:0 0 12px currentColor}
+.imgrow{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+.imgbox{background:linear-gradient(160deg,#222838,#191d27);border:1px solid var(--line);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.thumb{height:110px;border-radius:10px;background:#0b0d12 center/cover no-repeat;border:1px dashed var(--line);display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:13px}
+.thumb.tiled{background-size:auto 60px;background-repeat:repeat}
 .empty{color:var(--muted);text-align:center;padding:30px;border:2px dashed var(--line);border-radius:16px}
 
 .modal{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:24px;max-width:540px;width:100%;box-shadow:0 20px 60px #000a;animation:pop .3s cubic-bezier(.2,1.5,.4,1);text-align:center}
@@ -121,6 +129,7 @@ h3{margin:22px 0 6px}
     <button class="tile" data-go="song"><span class="ti">🎵</span><b>Dalok</b><small>Beépített dalok</small></button>
     <button class="tile" data-go="mine"><span class="ti">📁</span><b>Saját dalaim</b><small>Elmentett MIDI fájlok</small></button>
     <button class="tile" data-go="instr"><span class="ti">🦆</span><b>Hangszerek</b><small>Zongora, kacsa, saját hang</small></button>
+    <button class="tile" data-go="look"><span class="ti">🎨</span><b>Kinézet</b><small>Témák és saját képek</small></button>
     <button class="tile" data-go="free"><span class="ti">🎹</span><b>Szabad játék</b><small>Csak játssz!</small></button>
   </div>
   <p class="hint">Tipp: a menüben is játszhatsz – nyomj le egy billentyűt a zongorán vagy a gépen!</p>
@@ -143,6 +152,19 @@ h3{margin:22px 0 6px}
     <input type="text" id="sndName" placeholder="Név, pl. Kutya" maxlength="24" aria-label="Név">
     <button id="recBtn" class="primary">🎙 Felvétel</button>
     <label class="btn">📂 Hangfájl<input type="file" id="sndFile" accept="audio/*" hidden></label>
+  </div>
+</div></section>
+
+<section class="screen" id="look" hidden><div class="panel">
+  <div class="phead"><button data-back>← Vissza</button><h2>🎨 Kinézet</h2></div>
+  <div class="grid" id="skinCards"></div>
+  <h3>🖼 Saját képek</h3>
+  <p class="muted">Tegyél be bármilyen képet: a hulló hangjegyek ebből a mintából lesznek, vagy háttérképnek is beállíthatod.</p>
+  <div class="imgrow">
+    <div class="imgbox"><b>Hangjegy textúra</b><div class="thumb tiled" id="texThumb"></div>
+      <div class="addrow"><label class="btn primary">📂 Kép választása<input type="file" id="texFile" accept="image/*" hidden></label><button id="texDel">✕ Eltávolítás</button></div></div>
+    <div class="imgbox"><b>Háttérkép</b><div class="thumb" id="bgThumb"></div>
+      <div class="addrow"><label class="btn primary">📂 Kép választása<input type="file" id="bgFile" accept="image/*" hidden></label><button id="bgDel">✕ Eltávolítás</button></div></div>
   </div>
 </div></section>
 
@@ -171,51 +193,92 @@ const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStar
 // ================= könyvtár: leckék és dalok (mind közkincs) =================
 // jelölés: C4 = középső C, H = angol B, # = félhanggal feljebb, :2 = két ütés, C4+E4+G4 = akkord, R = szünet
 // 0. sáv = jobb kéz (kék), 1. sáv = bal kéz (zöld)
+const FINGERS = ' A hangjegyeken lévő szám mutatja, melyik ujjaddal játszd: <b>1</b> = hüvelykujj, <b>5</b> = kisujj.';
 const LIB = [
   { id: 'l1', kind: 'lesson', title: '1. A középső C', bpm: 80, wait: true,
-    text: 'A középső C (C4) a két fekete billentyűből álló csoport bal oldalán lévő fehér billentyű, nagyjából a zongora közepén. A gép billentyűzetén: <b>Q</b>. Nyomd le, amikor a hang eléri a piros vonalat!',
-    tracks: ['C4:2 C4:2 C4:2 C4:2'] },
+    text: 'A középső C (C4) a két fekete billentyűből álló csoport bal oldalán lévő fehér billentyű, nagyjából a zongora közepén. A gép billentyűzetén: <b>Q</b>. Nyomd le a jobb hüvelykujjaddal, amikor a hang eléri a piros vonalat!' + FINGERS,
+    tracks: ['C4/1:2 C4/1:2 C4/1:2 C4/1:2'] },
   { id: 'l2', kind: 'lesson', title: '2. Öt ujj: C D E F G', bpm: 80, wait: true,
-    text: 'Tedd a jobb hüvelykujjad a C-re, a többi ujjad sorban a D, E, F és G billentyűre. Mindegyik ujj egy billentyűért felel. Gépen: <b>Q W E R T</b>.',
-    tracks: ['C4 D4 E4 F4 G4:2 F4 E4 D4 C4:2 C4 E4 G4 E4 C4:4'] },
-  { id: 'l3', kind: 'lesson', title: '3. Bal kéz a mélyben', bpm: 80, wait: true,
-    text: 'A bal kéz általában a mélyebb hangokat játssza. Most a C3-tól a G3-ig mész fel és vissza, a bal kisujjad van a C-n. Gépen az alsó sor: <b>Y X C V B</b>.',
-    tracks: ['', 'C3 D3 E3 F3 G3:2 F3 E3 D3 C3:2 G3:2 C3:2'] },
-  { id: 'l4', kind: 'lesson', title: '4. Fekete billentyűk', bpm: 75, wait: true,
-    text: 'A fekete billentyűk a félhangok: a C# a C és a D között van. Ebben a leckében minden billentyűt sorra veszel C-től C-ig. Gépen a fekete billentyűk a számsoron vannak: <b>2 3 5 6 7</b>.',
+    text: 'Tedd a jobb hüvelykujjad a C-re, a többi ujjad sorban a D, E, F és G billentyűre. Ez az „öt ujjas állás”: mindegyik ujj egy billentyűért felel, így nem kell keresgélned. Gépen: <b>Q W E R T</b>.' + FINGERS,
+    tracks: ['C4/1 D4/2 E4/3 F4/4 G4/5:2 F4/4 E4/3 D4/2 C4/1:2 C4/1 E4/3 G4/5 E4/3 C4/1:4'] },
+  { id: 'l3', kind: 'lesson', title: '3. Ugrások', bpm: 80, wait: true,
+    text: 'A dallamok nem mindig lépnek szomszédos hangra. Maradj öt ujjas állásban, és ugorj: C-ről E-re (terc) vagy C-ről G-re (kvint). A kezed ne mozduljon, csak az ujjaid!' + FINGERS,
+    tracks: ['C4/1 E4/3 G4/5 E4/3 C4/1:2 D4/2 F4/4 E4/3 D4/2 C4/1:2 G4/5 E4/3 C4/1:2'] },
+  { id: 'l4', kind: 'lesson', title: '4. Bal kéz a mélyben', bpm: 80, wait: true,
+    text: 'A bal kéz általában a mélyebb hangokat játssza. A bal kéznél fordított az ujjrend: a kisujjad (5) van a C-n, a hüvelykujjad (1) a G-n. Gépen az alsó sor: <b>Y X C V B</b>.',
+    tracks: ['', 'C3/5 D3/4 E3/3 F3/2 G3/1:2 F3/2 E3/3 D3/4 C3/5:2 G3/1:2 C3/5:2'] },
+  { id: 'l5', kind: 'lesson', title: '5. Hosszú és rövid hangok', bpm: 80, wait: true,
+    text: 'A hangjegy hossza azt mutatja, meddig kell nyomva tartanod a billentyűt. A hosszú csíkokat tartsd lenyomva, a rövideket csak érintsd meg. Figyeld a gyors négyest a végén!' + FINGERS,
+    tracks: ['C4/1:2 C4/1 D4/2 E4/3:2 E4/3 F4/4 G4/5:4 G4/5:.5 F4/4:.5 E4/3:.5 D4/2:.5 C4/1:2'] },
+  { id: 'l6', kind: 'lesson', title: '6. Fekete billentyűk', bpm: 75, wait: true,
+    text: 'A fekete billentyűk a félhangok: a C# a C és a D között van. Ebben a leckében minden billentyűt sorra veszel C-től C-ig, ez a kromatikus skála. Gépen a fekete billentyűk a számsoron vannak: <b>2 3 5 6 7</b>.',
     tracks: ['C4 C#4 D4 D#4 E4:2 F4 F#4 G4 G#4 A4 A#4 H4 C5:2'] },
-  { id: 'l5', kind: 'lesson', title: '5. Akkordok', bpm: 70, wait: true,
-    text: 'Az akkord több hang egyszerre. Nyomd le a három hangot egyszerre! C-dúr: C E G (<b>Q E T</b>), F-dúr: F A C (<b>R Z I</b>), G-dúr: G H D (<b>T U O</b>).',
-    tracks: ['C4+E4+G4:2 C4+E4+G4:2 F4+A4+C5:2 F4+A4+C5:2 G4+H4+D5:2 G4+H4+D5:2 C4+E4+G4:4'] },
-  { id: 'l6', kind: 'lesson', title: '6. Két kéz együtt', bpm: 80, wait: true,
-    text: 'Most a két kezed együtt játszik: a kék hangok a jobb kéznek, a zöldek a bal kéznek szólnak. Ha a két kéz hangja egyszerre érkezik, egyszerre nyomd le őket.',
-    tracks: ['C4 D4 E4 F4 G4:2 G4:2 E4 F4 G4 E4 C4:4', 'C3:4 G3:4 C3:4 C3:4'] },
-  { id: 'l7', kind: 'lesson', title: '7. Tartsd a tempót', bpm: 70, wait: false,
-    text: 'Ebben a leckében a dal nem vár rád: neked kell lépést tartanod vele. Figyeld a hangokat már jóval előre, és próbálj pontosan a piros vonalnál leütni!',
-    tracks: ['C4 E4 G4 E4 C4 E4 G4:2 D4 F4 A4 F4 D4 F4 A4:2 C4 E4 G4 C5 G4:2 C4:2'] },
+  { id: 'l7', kind: 'lesson', title: '7. Akkordok', bpm: 70, wait: true,
+    text: 'Az akkord több hang egyszerre. Nyomd le a három hangot egyszerre az 1., 3. és 5. ujjaddal! C-dúr: C E G (<b>Q E T</b>), F-dúr: F A C (<b>R Z I</b>), G-dúr: G H D (<b>T U O</b>). Ez a három akkord rengeteg dalhoz elég.',
+    tracks: ['C4/1+E4/3+G4/5:2 C4/1+E4/3+G4/5:2 F4/1+A4/3+C5/5:2 F4/1+A4/3+C5/5:2 G4/1+H4/3+D5/5:2 G4/1+H4/3+D5/5:2 C4/1+E4/3+G4/5:4'] },
+  { id: 'l8', kind: 'lesson', title: '8. A C-dúr skála', bpm: 75, wait: true,
+    text: 'Nyolc hang, öt ujj: a trükk az <b>aláfordítás</b>. Játszd a C D E-t az 1-2-3. ujjaddal, aztán a hüvelykujjad bújjon át a 3. ujjad alatt az F-re, és folytasd. Lefelé a 3. ujj nyúlik át a hüvelykujj fölött.',
+    tracks: ['C4/1 D4/2 E4/3 F4/1 G4/2 A4/3 H4/4 C5/5:2 H4/4 A4/3 G4/2 F4/1 E4/3 D4/2 C4/1:2'] },
+  { id: 'l9', kind: 'lesson', title: '9. Két kéz együtt', bpm: 80, wait: true,
+    text: 'Most a két kezed együtt játszik: a kék hangok a jobb kéznek, a zöldek a bal kéznek szólnak. Ha a két kéz hangja egyszerre érkezik, egyszerre nyomd le őket.' + FINGERS,
+    tracks: ['C4/1 D4/2 E4/3 F4/4 G4/5:2 G4/5:2 E4/3 F4/4 G4/5 E4/3 C4/1:4', 'C3/5:4 G3/1:4 C3/5:4 C3/5:4'] },
+  { id: 'l10', kind: 'lesson', title: '10. Kísérés akkordokkal', bpm: 80, wait: true,
+    text: 'Így szól egy igazi zongoradal: a jobb kéz a dallamot játssza (Mary bárányka), a bal kéz hármashangzatokat tart alatta. A bal kéz akkordjait tartsd lenyomva, amíg a csík tart!',
+    tracks: ['E4/3 D4/2 C4/1 D4/2 E4/3 E4/3 E4/3:2 D4/2 D4/2 D4/2:2 E4/3 G4/5 G4/5:2',
+             'C3/5+E3/3+G3/1:4 C3/5+E3/3+G3/1:4 D3/5+G3/2+H3/1:4 C3/5+E3/3+G3/1:4'] },
+  { id: 'l11', kind: 'lesson', title: '11. Arpeggio', bpm: 85, wait: true,
+    text: 'Az arpeggio „széttört akkord”: az akkord hangjait egymás után játszod, fel és vissza. Ettől lesz olyan csillogó sok zongoradal. Figyelj a gyors, egyenletes tempóra!' + FINGERS,
+    tracks: ['C4/1 E4/2 G4/3 C5/5 G4/3 E4/2 C4/1:2 D4/1 G4/2 H4/3 D5/5 H4/3 G4/2 D4/1:2 C4/1 E4/2 G4/3 C5/5:4'] },
+  { id: 'l12', kind: 'lesson', title: '12. Moll hangulat', bpm: 70, wait: true,
+    text: 'A dúr akkordok vidámak, a mollok szomorkásak. Hallgasd meg a különbséget: A-moll (A C E), D-moll (D F A), majd egy E-dúr, ami visszavezet A-mollba. A végén egy rövid, moll dallam jön.' + FINGERS,
+    tracks: ['A4/1+C5/3+E5/5:2 A4/1+C5/3+E5/5:2 D4/1+F4/3+A4/5:2 D4/1+F4/3+A4/5:2 E4/1+G#4/3+H4/5:2 E4/1+G#4/3+H4/5:2 A4/1+C5/3+E5/5:4 E5/5 D5/4 C5/3 H4/2 A4/1:4'] },
+  { id: 'l13', kind: 'lesson', title: '13. Tartsd a tempót', bpm: 70, wait: false,
+    text: 'Ebben a leckében a dal nem vár rád: neked kell lépést tartanod vele. Figyeld a hangokat már jóval előre, és próbálj pontosan a piros vonalnál leütni! Ha megy, próbáld ki a dalokat is Megvár mód nélkül.' + FINGERS,
+    tracks: ['C4/1 E4/3 G4/5 E4/3 C4/1 E4/3 G4/5:2 D4/1 F4/3 A4/5 F4/3 D4/1 F4/3 A4/5:2 C4/1 E4/2 G4/3 C5/5 G4/3:2 C4/1:2'] },
 
-  { id: 's-boci', kind: 'song', title: 'Boci, boci tarka', desc: 'Magyar népdal', bpm: 100,
+  { id: 's-hcb', kind: 'song', level: 1, title: 'Forró kalácsok', desc: 'Angol gyerekdal (Hot Cross Buns)', bpm: 100,
+    tracks: ['E4 D4 C4:2 E4 D4 C4:2 C4:.5 C4:.5 C4:.5 C4:.5 D4:.5 D4:.5 D4:.5 D4:.5 E4 D4 C4:2', 'C3:4 C3:4 C3:2 G3:2 C3:4'] },
+  { id: 's-boci', kind: 'song', level: 1, title: 'Boci, boci tarka', desc: 'Magyar népdal', bpm: 100,
     tracks: ['C4:.5 E4:.5 C4:.5 E4:.5 G4 G4 C4:.5 E4:.5 C4:.5 E4:.5 G4 G4 C5:.5 H4:.5 A4:.5 G4:.5 F4 A4 G4:.5 F4:.5 E4:.5 D4:.5 C4 C4',
              'C3:4 C3:4 F3:4 G3:2 C3:2'] },
-  { id: 's-mary', kind: 'song', title: 'Mary bárányka', desc: 'Amerikai gyerekdal', bpm: 110,
+  { id: 's-mary', kind: 'song', level: 1, title: 'Mary bárányka', desc: 'Amerikai gyerekdal', bpm: 110,
     tracks: ['E4 D4 C4 D4 E4 E4 E4:2 D4 D4 D4:2 E4 G4 G4:2 E4 D4 C4 D4 E4 E4 E4 E4 D4 D4 E4 D4 C4:4',
              'C3:4 C3:4 G3:4 C3:4 C3:4 C3:4 G3:4 C3:4'] },
-  { id: 's-twinkle', kind: 'song', title: 'Ragyogj, kis csillag', desc: 'Francia népdal (Mozart variációiból ismert)', bpm: 100,
+  { id: 's-twinkle', kind: 'song', level: 1, title: 'Ragyogj, kis csillag', desc: 'Francia népdal (Mozart variációiból ismert)', bpm: 100,
     tracks: ['C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2 G4 G4 F4 F4 E4 E4 D4:2 G4 G4 F4 F4 E4 E4 D4:2 C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2',
              'C3:2 C3:2 F3:2 C3:2 F3:2 C3:2 G3:2 C3:2 C3:2 F3:2 C3:2 G3:2 C3:2 F3:2 C3:2 G3:2 C3:2 C3:2 F3:2 C3:2 F3:2 C3:2 G3:2 C3:2'] },
-  { id: 's-ode', kind: 'song', title: 'Örömóda', desc: 'Beethoven: IX. szimfónia', bpm: 120,
+  { id: 's-row', kind: 'song', level: 2, title: 'Evezz, evezz', desc: 'Angol kánon (Row, Row, Row Your Boat)', bpm: 100,
+    tracks: ['C4:1.5 C4:1.5 C4 D4:.5 E4:1.5 E4 D4:.5 E4 F4:.5 G4:3 C5:.5 C5:.5 C5:.5 G4:.5 G4:.5 G4:.5 E4:.5 E4:.5 E4:.5 C4:.5 C4:.5 C4:.5 G4 F4:.5 E4 D4:.5 C4:3',
+             'C3:3 C3:3 C3:3 C3:3 C3:3 C3:3 G3:3 C3:3'] },
+  { id: 's-frere', kind: 'song', level: 2, title: 'Jakab testvér', desc: 'Francia kánon (Frère Jacques)', bpm: 110,
+    tracks: ['C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4:2 E4 F4 G4:2 G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 G4:.5 A4:.5 G4:.5 F4:.5 E4 C4 C4 G3 C4:2 C4 G3 C4:2',
+             'C3:2 G3:2 C3:2 G3:2 C3:2 G3:2 C3:2 G3:2 C3:2 G3:2 C3:2 G3:2 C3:2 G3:2 C3:2 G3:2'] },
+  { id: 's-ode', kind: 'song', level: 2, title: 'Örömóda', desc: 'Beethoven: IX. szimfónia', bpm: 120,
     tracks: ['E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4:1.5 D4:.5 D4:2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4:1.5 C4:.5 C4:2',
              'C3:4 G3:4 C3:4 G3:4 C3:4 G3:4 C3:2 G3:2 C3:4'] },
-  { id: 's-bday', kind: 'song', title: 'Boldog születésnapot', desc: 'Mildred és Patty Hill', bpm: 100,
+  { id: 's-london', kind: 'song', level: 2, title: 'Leszakad a London híd', desc: 'Angol gyerekdal (London Bridge)', bpm: 110,
+    tracks: ['G4:1.5 A4:.5 G4 F4 E4 F4 G4:2 D4 E4 F4:2 E4 F4 G4:2 G4:1.5 A4:.5 G4 F4 E4 F4 G4:2 D4:2 G4:2 E4 C4:3',
+             'C3:4 C3:4 G3:4 C3:4 C3:4 C3:4 G3:4 C3:4'] },
+  { id: 's-farm', kind: 'song', level: 2, title: 'Old MacDonald farmja', desc: 'Amerikai gyerekdal', bpm: 120,
+    tracks: ['G4 G4 G4 D4 E4 E4 D4:2 H4 H4 A4 A4 G4:3 D4 G4 G4 G4 D4 E4 E4 D4:2 H4 H4 A4 A4 G4:4',
+             'G3:4 C3:2 G3:2 G3:2 D3:2 G3:4 G3:4 C3:2 G3:2 G3:2 D3:2 G3:4'] },
+  { id: 's-yankee', kind: 'song', level: 2, title: 'Yankee Doodle', desc: 'Amerikai népdal', bpm: 120,
+    tracks: ['C4 C4 D4 E4 C4 E4 D4 G3 C4 C4 D4 E4 C4:2 H3:2 C4 C4 D4 E4 F4 E4 D4 C4 H3 G3 A3 H3 C4:2 C4:2',
+             'C3:4 C3:2 G3:2 C3:4 G3:4 C3:4 F3:2 C3:2 G3:4 C3:4'] },
+  { id: 's-bday', kind: 'song', level: 2, title: 'Boldog születésnapot', desc: 'Mildred és Patty Hill', bpm: 100,
     tracks: ['G4:.75 G4:.25 A4 G4 C5 H4:2 G4:.75 G4:.25 A4 G4 D5 C5:2 G4:.75 G4:.25 G5 E5 C5 H4 A4 F5:.75 F5:.25 E5 C5 D5 C5:3',
              'R C3:3 G3:3 G3:3 C3:3 C3:3 F3:3 C3:1.5 G3:1.5 C3:3'] },
-  { id: 's-jingle', kind: 'song', title: 'Jingle Bells', desc: 'James Lord Pierpont, refrén', bpm: 140,
+  { id: 's-jingle', kind: 'song', level: 2, title: 'Jingle Bells', desc: 'James Lord Pierpont, refrén', bpm: 140,
     tracks: ['E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4:1.5 D4:.5 E4:4 F4 F4 F4:1.5 F4:.5 F4 E4 E4 E4:.5 E4:.5 E4 D4 D4 E4 D4:2 G4:2 E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4:1.5 D4:.5 E4:4 F4 F4 F4 F4 F4 E4 E4 E4:.5 E4:.5 G4 G4 F4 D4 C4:4',
              'C3:4 C3:4 C3:4 C3:4 F3:4 C3:4 G3:4 G3:4 C3:4 C3:4 C3:4 C3:4 F3:4 C3:4 G3:4 C3:4'] },
-  { id: 's-elise', kind: 'song', title: 'Für Elise (eleje)', desc: 'Beethoven, jobb kéz', bpm: 70,
+  { id: 's-saints', kind: 'song', level: 2, title: 'When the Saints', desc: 'Amerikai spirituálé, dallam', bpm: 130,
+    tracks: ['R C4 E4 F4 G4:4 R C4 E4 F4 G4:4 R C4 E4 F4 G4:2 E4:2 C4:2 E4:2 D4:4 R E4 E4 D4 C4:3 C4 E4 G4:2 G4 F4:3 E4 F4 G4:2 E4:2 C4:2 D4:2 C4:4'] },
+  { id: 's-menuet', kind: 'song', level: 3, title: 'Menüett G-dúrban', desc: 'Petzold (a Bach-füzetből)', bpm: 100,
+    tracks: ['D5 G4:.5 A4:.5 H4:.5 C5:.5 D5 G4 G4 E5 C5:.5 D5:.5 E5:.5 F#5:.5 G5 G4 G4 C5 D5:.5 C5:.5 H4:.5 A4:.5 H4 C5:.5 H4:.5 A4:.5 G4:.5 F#4 G4:.5 A4:.5 H4:.5 G4:.5 A4:3 D5 G4:.5 A4:.5 H4:.5 C5:.5 D5 G4 G4 E5 C5:.5 D5:.5 E5:.5 F#5:.5 G5 G4 G4 C5 D5:.5 C5:.5 H4:.5 A4:.5 H4 C5:.5 H4:.5 A4:.5 G4:.5 A4 H4:.5 A4:.5 G4:.5 F#4:.5 G4:3',
+             'G3:3 G3:3 C3:3 G3:3 C3:3 G3:3 D3:3 D3:3 G3:3 G3:3 C3:3 G3:3 C3:3 G3:3 D3:3 G3:3'] },
+  { id: 's-elise', kind: 'song', level: 3, title: 'Für Elise (eleje)', desc: 'Beethoven, jobb kéz', bpm: 70,
     tracks: ['E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 H4:.5 D5:.5 C5:.5 A4:1.5 C4:.5 E4:.5 A4:.5 H4:1.5 E4:.5 G#4:.5 H4:.5 C5:1.5 E4:.5 E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 H4:.5 D5:.5 C5:.5 A4:1.5 C4:.5 E4:.5 A4:.5 H4:1.5 E4:.5 C5:.5 H4:.5 A4:3'] },
 ];
-
 const IDX = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, H: 11 };
 function parseItem(it) {
   const spb = 60 / it.bpm, list = [];
@@ -225,9 +288,9 @@ function parseItem(it) {
       const [ns, len = '1'] = tok.split(':');
       for (const nm of ns.split('+')) {
         if (nm === 'R') continue;
-        const p = /^([CDEFGAH])(#?)(\d)$/.exec(nm);
+        const p = /^([CDEFGAH])(#?)(\d)(?:\/(\d))?$/.exec(nm); // C4/1 = C4 a hüvelykujjal
         if (!p) throw new Error(`Hibás hang a(z) ${it.title} dalban: ${nm}`);
-        list.push({ midi: 12 * (+p[3] + 1) + IDX[p[1]] + (p[2] ? 1 : 0), time: x * spb, duration: len * spb * 0.92, velocity: 0.7, track });
+        list.push({ midi: 12 * (+p[3] + 1) + IDX[p[1]] + (p[2] ? 1 : 0), time: x * spb, duration: len * spb * 0.92, velocity: 0.7, track, finger: p[4] });
       }
       x += +len;
     }
@@ -291,6 +354,52 @@ const resetScore = () => score = { hit: 0, perfect: 0, wrong: 0, missed: 0, comb
 resetScore();
 const press = {}, flash = {}, particles = [], floaters = [];
 let pulse = 0, comboPop = 0;
+
+// ================= kinézet: témák és saját képek =================
+const SKINS = {
+  night: { name: 'Éjszaka', emoji: '🌙', bg: ['#0b0d12', '#151a28'], lane: '#252c3d', notes: ['#5b8cff', '#3ecf8e', '#f5a623', '#e85d75', '#b07cff'],
+    white: '#f3f4f8', black: '#1a1d24', line: '#ff5d6c', accent: '#5b8cff', spark: 'dot' },
+  neon: { name: 'Neon', emoji: '⚡', bg: ['#07000f', '#1d0036'], lane: '#3a0f5c', notes: ['#ff2bd6', '#00f0ff', '#fff200', '#7cff00', '#ff7a00'],
+    white: '#f6e9ff', black: '#14001f', line: '#00f0ff', accent: '#ff2bd6', glow: 32, spark: 'star' },
+  rainbow: { name: 'Szivárvány', emoji: '🌈', bg: ['#0f0f18', '#1d1d2e'], lane: '#2c2c40', notes: 'rainbow',
+    white: '#fafafa', black: '#202028', line: '#ffffff', accent: '#ff8a3d', glow: 22, spark: 'star' },
+  candy: { name: 'Cukorka', emoji: '🍬', bg: ['#ffe4f2', '#e3edff'], lane: '#efc9de', notes: ['#ff6fae', '#5fb8ff', '#ffbf3f', '#6fd98a', '#b98cff'],
+    white: '#ffffff', black: '#5a4a6a', line: '#ff6fae', accent: '#ff6fae', muted: '#7a6a8a', hud: '#d6336c', radius: 10, spark: 'heart' },
+  gold: { name: 'Arany', emoji: '👑', bg: ['#000000', '#1c1506'], lane: '#2e2410', notes: ['#ffd36b', '#e8a93a', '#fff1c1', '#c98d2a', '#ffe08a'],
+    white: '#f8f1e0', black: '#0d0a04', line: '#ffd36b', accent: '#e8b04a', glow: 26, spark: 'star' },
+  retro: { name: 'Retró', emoji: '👾', bg: ['#001400', '#002a00'], lane: '#004000', notes: ['#33ff66', '#66ffcc', '#ccff33', '#00cc44', '#99ff99'],
+    white: '#c8ffc8', black: '#002200', line: '#33ff66', accent: '#33ff66', muted: '#4caf50', radius: 0, glow: 14, spark: 'square', font: '"Courier New", monospace' },
+};
+let skinId = store.get('zt-skin', 'night');
+const skin = () => SKINS[skinId] || SKINS.night;
+const noteColor = n => { const p = skin().notes; return p === 'rainbow' ? `hsl(${(n.midi % 12) * 30},90%,62%)` : p[n.track % p.length]; };
+function applySkin(id) {
+  skinId = SKINS[id] ? id : 'night'; store.set('zt-skin', skinId);
+  document.documentElement.style.setProperty('--accent', skin().accent);
+}
+
+// saját képek (hangjegy-textúra, háttér): kicsinyítve a localStorage-ban
+let texImg = null, bgImg = null;
+const imgData = { 'zt-tex': null, 'zt-bg': null };
+function useImg(key, data) {
+  imgData[key] = data;
+  const set = v => key === 'zt-tex' ? texImg = v : bgImg = v;
+  if (!data) { set(null); return; }
+  const img = new Image(); img.onload = () => set(img); img.src = data;
+}
+for (const k in imgData) { try { useImg(k, localStorage.getItem(k)); } catch {} }
+async function imgToData(file, max, type) {
+  const bmp = await createImageBitmap(file);
+  const k = Math.min(1, max / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL(type, 0.85);
+}
+function saveImg(key, data) {
+  try { data ? localStorage.setItem(key, data) : localStorage.removeItem(key); }
+  catch { toast('⚠ A kép túl nagy, nem sikerült elmenteni.'); return; }
+  useImg(key, data); renderLook();
+}
 
 // ================= elrendezés =================
 let keyX = {}, keyW = {}, kbH = 0, W = 0, H = 0;
@@ -475,19 +584,19 @@ function confetti() {
 // ================= bemenet =================
 function noteOn(m) {
   held.add(m);
-  if (!notes.length) { spark(m, '#5b8cff', 5); return; }
+  if (!notes.length) { spark(m, skin().accent, 5); return; }
   for (let i = 0; i < notes.length; i++) {
     const n = notes[i];
     if (n.time > t + 0.25) break;
     if (n.midi === m && !hit.has(i) && Math.abs(n.time - t) < 0.25) { onHit(i); return; }
   }
   if (playing) { score.wrong++; score.combo = 0; flash[m] = { life: 1 }; } // rossz hang
-  else spark(m, '#5b8cff', 5);
+  else spark(m, skin().accent, 5);
 }
 const noteOff = m => held.delete(m);
 
 function onHit(i) {
-  const n = notes[i], col = COLORS[n.track % COLORS.length];
+  const n = notes[i], col = noteColor(n);
   hit.add(i);
   const perfect = Math.abs(n.time - t) < 0.09 && !(waiting && performance.now() - waitStart > 400);
   score.hit++; if (perfect) score.perfect++;
@@ -585,7 +694,7 @@ addEventListener('keyup', e => {
 addEventListener('blur', () => Object.keys(pcDown).forEach(c => dispatchEvent(new KeyboardEvent('keyup', { code: c }))));
 
 // ================= képernyők =================
-const SCREENS = ['home', 'browse', 'instr', 'intro', 'result'];
+const SCREENS = ['home', 'browse', 'instr', 'look', 'intro', 'result'];
 const openScreen = () => SCREENS.find(id => !$(id).hidden);
 let browseKind = 'lesson', instrFrom = 'home';
 function show(id) {
@@ -595,7 +704,7 @@ function show(id) {
 }
 function goBack() {
   const s = openScreen();
-  if (s === 'browse') show('home');
+  if (s === 'browse' || s === 'look') show('home');
   else if (s === 'instr') show(instrFrom);
   else if (s === 'intro' || s === 'result') current?.kind ? openBrowse(current.kind) : show('home');
   else if (s === 'home' && (notes.length || current === null)) show(null);
@@ -606,6 +715,7 @@ document.querySelectorAll('.tile').forEach(b => b.onclick = () => {
   const g = b.dataset.go;
   if (g === 'free') { load([], null); show(null); toast('🎹 Szabad játék: játssz bármit!'); }
   else if (g === 'instr') { instrFrom = 'home'; renderInstr(); show('instr'); }
+  else if (g === 'look') { renderLook(); show('look'); }
   else openBrowse(g);
 });
 $('menuBtn').onclick = () => show('home');
@@ -617,7 +727,7 @@ function renderHome() {
   $('homeStats').textContent = `★ ${got} / ${all} csillag · ${done} / ${lessons.length} lecke teljesítve`;
 }
 
-function makeCard({ emoji, title, desc, stars, badge, warn, active, onClick, onDelete }) {
+function makeCard({ emoji, title, desc, stars, badges = [], extra, active, onClick, onDelete }) {
   const c = document.createElement('div');
   c.className = 'card' + (active ? ' active' : ''); c.tabIndex = 0; c.setAttribute('role', 'button');
   const top = document.createElement('div'); top.className = 'ctop';
@@ -629,7 +739,12 @@ function makeCard({ emoji, title, desc, stars, badge, warn, active, onClick, onD
   }
   c.append(top);
   if (desc) { const p = document.createElement('p'); p.textContent = desc; c.append(p); }
-  if (badge) { const b = document.createElement('span'); b.className = 'badge' + (warn ? ' warn' : ''); b.textContent = badge; c.append(b); }
+  if (extra) c.append(extra);
+  if (badges.length) {
+    const row = document.createElement('div'); row.className = 'badges';
+    for (const { text, cls = '' } of badges) { const b = document.createElement('span'); b.className = 'badge ' + cls; b.textContent = text; row.append(b); }
+    c.append(row);
+  }
   if (onDelete) {
     const x = document.createElement('button'); x.className = 'del'; x.textContent = '🗑'; x.title = 'Törlés';
     x.onclick = e => { e.stopPropagation(); onDelete(); }; c.append(x);
@@ -638,7 +753,8 @@ function makeCard({ emoji, title, desc, stars, badge, warn, active, onClick, onD
   c.onkeydown = e => { if (e.key === 'Enter') c.onclick(); };
   return c;
 }
-const kbBadge = ok => ({ badge: ok ? '⌨ billentyűzetbarát' : '⌨ oktávváltással', warn: !ok });
+const kbBadge = ok => ({ text: ok ? '⌨ billentyűzetbarát' : '⌨ oktávváltással', cls: ok ? '' : 'warn' });
+const LEVELS = [null, { text: '● Könnyű', cls: 'lvl1' }, { text: '● Közepes', cls: 'lvl2' }, { text: '● Nehéz', cls: 'lvl3' }];
 
 async function openBrowse(kind) {
   browseKind = kind;
@@ -652,7 +768,7 @@ async function openBrowse(kind) {
     list = recs;
     $('empty').hidden = recs.length > 0;
     for (const r of recs) cards.append(makeCard({
-      emoji: '🎼', title: r.name, desc: `${r.count} hang · ${fmtTime(r.dur)}`, stars: best['midi:' + r.id] || 0, ...kbBadge(r.fit),
+      emoji: '🎼', title: r.name, desc: `${r.count} hang · ${fmtTime(r.dur)}`, stars: best['midi:' + r.id] || 0, badges: [kbBadge(r.fit)],
       onClick: () => openMine(r),
       onDelete: async () => {
         if (!confirm(`Biztosan törlöd ezt a dalt: ${r.name}?`)) return;
@@ -663,7 +779,7 @@ async function openBrowse(kind) {
     list = LIB.filter(i => i.kind === kind);
     for (const it of list) cards.append(makeCard({
       title: it.title, desc: it.desc || it.text.replace(/<[^>]+>/g, '').slice(0, 80) + '…',
-      stars: best[it.id] || 0, ...kbBadge(fitBase(parseItem(it)) !== null), onClick: () => openItem(it),
+      stars: best[it.id] || 0, badges: [LEVELS[it.level], kbBadge(fitBase(parseItem(it)) !== null)].filter(Boolean), onClick: () => openItem(it),
     }));
   }
   show('browse');
@@ -704,7 +820,7 @@ function renderInstr() {
   const box = $('instrCards'); box.innerHTML = '';
   for (const [id, ins] of Object.entries(instruments)) box.append(makeCard({
     emoji: ins.emoji, title: ins.name, desc: ins.desc, active: id === instrId,
-    badge: id === instrId ? '✔ kiválasztva' : undefined,
+    badges: id === instrId ? [{ text: '✔ kiválasztva' }] : [],
     onClick: () => selectInstr(id),
     onDelete: ins.dbId === undefined ? null : async () => {
       if (!confirm(`Biztosan törlöd ezt a hangot: ${ins.name}?`)) return;
@@ -741,6 +857,34 @@ $('recBtn').onclick = async () => {
   r.start(); $('recBtn').textContent = '⏹ Leállítás'; $('recBtn').classList.add('rec');
   setTimeout(() => r.state === 'recording' && r.stop(), 3000);
 };
+
+// ---- kinézet ----
+function renderLook() {
+  const box = $('skinCards'); box.innerHTML = '';
+  for (const [id, S] of Object.entries(SKINS)) {
+    const sw = document.createElement('div'); sw.className = 'swatch';
+    sw.style.background = `linear-gradient(${S.bg[0]},${S.bg[1]})`;
+    const cols = S.notes === 'rainbow' ? [0, 2, 4, 7, 9].map(i => `hsl(${i * 30},90%,62%)`) : S.notes;
+    sw.innerHTML = cols.map((c, i) => `<i style="background:${c};color:${c};height:${35 + (i * 37) % 55}%;border-radius:${Math.min(S.radius ?? 5, 6)}px ${Math.min(S.radius ?? 5, 6)}px 0 0"></i>`).join('');
+    box.append(makeCard({ emoji: S.emoji, title: S.name, extra: sw, active: id === skinId,
+      badges: id === skinId ? [{ text: '✔ kiválasztva' }] : [],
+      onClick: () => { applySkin(id); renderLook(); } }));
+  }
+  for (const [key, el] of [['zt-tex', 'texThumb'], ['zt-bg', 'bgThumb']]) {
+    $(el).style.backgroundImage = imgData[key] ? `url(${imgData[key]})` : '';
+    $(el).textContent = imgData[key] ? '' : 'Nincs kép';
+  }
+}
+const pickImg = (key, max, type) => async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  try { saveImg(key, await imgToData(f, max, type)); toast(key === 'zt-tex' ? '🖼 Hangjegy textúra beállítva!' : '🖼 Háttérkép beállítva!'); }
+  catch { toast('⚠ Ezt a képet nem tudom megnyitni.'); }
+};
+$('texFile').onchange = pickImg('zt-tex', 256, 'image/png');
+$('bgFile').onchange = pickImg('zt-bg', 1600, 'image/jpeg');
+$('texDel').onclick = () => saveImg('zt-tex', null);
+$('bgDel').onclick = () => saveImg('zt-bg', null);
 
 // ================= dal betöltése és indítása =================
 function load(listOf, item) {
@@ -844,48 +988,82 @@ function frame(now) {
 }
 
 // ================= rajzolás =================
+const hexA = (hex, a) => { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${n >> 8 & 255},${n & 255},${a})`; };
+function drawTexture(x, y0, w, h) { // a saját kép csempézve tölti ki a hangjegyet, alulról felfelé
+  const th = Math.max(8, w * texImg.naturalHeight / texImg.naturalWidth);
+  for (let y = y0 + h; y > y0; y -= th) ctx.drawImage(texImg, x, y - th, w, th);
+}
+function drawSpark(p, shape, F) {
+  const s = p.size;
+  if (shape === 'star') {
+    ctx.beginPath();
+    for (let k = 0; k < 8; k++) { const r = k % 2 ? s * 0.8 : s * 2.4, a = k * Math.PI / 4; ctx.lineTo(p.x + Math.cos(a) * r, p.y + Math.sin(a) * r); }
+    ctx.fill();
+  } else if (shape === 'heart') { ctx.font = `${s * 5}px ${F}`; ctx.fillText('♥', p.x, p.y); }
+  else if (shape === 'square') ctx.fillRect(p.x - s, p.y - s, s * 2, s * 2);
+  else { ctx.beginPath(); ctx.arc(p.x, p.y, s, 0, 7); ctx.fill(); }
+}
 function draw(dt) {
+  const S = skin(), F = S.font || FONT, muted = S.muted || '#8d95a5', r = S.radius ?? 5;
   const top = keyTop(), pps = top / LOOK;
   const bg = ctx.createLinearGradient(0, 0, 0, top);
-  bg.addColorStop(0, '#0b0d12'); bg.addColorStop(1, '#151a28');
+  bg.addColorStop(0, S.bg[0]); bg.addColorStop(1, S.bg[1]);
   ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
-  for (let m = LO; m <= HI; m++) {
-    if (m % 12 === 0) { ctx.fillStyle = '#252c3d'; ctx.fillRect(keyX[m], 0, 1, top); }
-    else if (m % 12 === 5) { ctx.fillStyle = '#1a2030'; ctx.fillRect(keyX[m], 0, 1, top); }
+  if (bgImg) { // háttérkép kitöltve, kicsit lesötétítve, hogy a hangjegyek jól látsszanak
+    const k = Math.max(W / bgImg.naturalWidth, top / bgImg.naturalHeight), iw = bgImg.naturalWidth * k, ih = bgImg.naturalHeight * k;
+    ctx.drawImage(bgImg, (W - iw) / 2, (top - ih) / 2, iw, ih);
+    ctx.fillStyle = hexA(S.bg[1], 0.5); ctx.fillRect(0, 0, W, top);
   }
+  ctx.fillStyle = S.lane;
+  for (let m = LO; m <= HI; m++) if (m % 12 === 0 || m % 12 === 5) {
+    ctx.globalAlpha = m % 12 === 0 ? 1 : 0.5; ctx.fillRect(keyX[m], 0, 1, top);
+  }
+  ctx.globalAlpha = 1;
 
   const active = new Map();
   for (let i = 0; i < notes.length; i++) {
     const n = notes[i];
     if (n.time > t + 0.02) break;
-    if (n.time + n.duration >= t) active.set(n.midi, COLORS[n.track % COLORS.length]);
+    if (n.time + n.duration >= t) active.set(n.midi, noteColor(n));
   }
 
   // fénycsóva a lenyomott billentyűk fölött
   for (const m of held) {
-    const col = active.has(m) || !playing ? (active.get(m) || '#5b8cff') : '#ff5d6c';
     const g = ctx.createLinearGradient(0, top, 0, top - 170);
-    g.addColorStop(0, col + '88'); g.addColorStop(1, col + '00');
-    ctx.fillStyle = g; ctx.fillRect(keyX[m], top - 170, keyW[m], 170);
+    g.addColorStop(0, active.has(m) || !playing ? (active.get(m) || S.accent) : '#ff5d6c'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.globalAlpha = 0.55; ctx.fillStyle = g; ctx.fillRect(keyX[m], top - 170, keyW[m], 170);
   }
+  ctx.globalAlpha = 1;
 
   // hulló hangjegyek
   for (let i = 0; i < notes.length; i++) {
     const n = notes[i];
     if (n.time > t + LOOK) break;
     if (n.time + n.duration < t) continue;
-    const col = COLORS[n.track % COLORS.length];
+    const col = noteColor(n);
     const y1 = top - (n.time - t) * pps, y0 = top - (n.time + n.duration - t) * pps;
     const x = keyX[n.midi] + 1, w = keyW[n.midi] - 2, h = Math.max(6, y1 - y0);
     ctx.globalAlpha = hit.has(i) ? 0.35 : 1;
-    ctx.shadowColor = col; ctx.shadowBlur = n.time <= t + 0.08 && !hit.has(i) ? 18 : 0;
+    ctx.shadowColor = col; ctx.shadowBlur = n.time <= t + 0.08 && !hit.has(i) ? (S.glow ?? 18) : (S.glow > 20 ? 10 : 0);
     ctx.fillStyle = col;
-    ctx.beginPath(); ctx.roundRect(x, y0, w, h, 5); ctx.fill();
+    ctx.beginPath(); ctx.roundRect(x, y0, w, h, r); ctx.fill();
     ctx.shadowBlur = 0;
-    ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(x + 2, y0 + 2, w - 4, Math.min(3, h - 4));
+    if (texImg) {
+      ctx.save(); ctx.clip(); drawTexture(x, y0, w, h);
+      ctx.globalAlpha *= 0.2; ctx.fillRect(x, y0, w, h); ctx.restore(); // halvány színezés, hogy a kezek megkülönböztethetők maradjanak
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(x, y0, w, h, r); ctx.stroke();
+    } else { ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(x + 2, y0 + 2, w - 4, Math.min(3, h - 4)); }
     if (labels && w >= 11 && h >= 18) {
-      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.font = `800 ${Math.min(12, w * 0.55)}px ${FONT}`; ctx.textAlign = 'center';
-      ctx.fillText(NAMES[n.midi % 12], x + w / 2, y1 - 5);
+      ctx.textAlign = 'center';
+      if (n.finger) { // ujjrend: fehér kör a hangjegy alján
+        const rr = Math.min(w * 0.42, 9), cy = y1 - rr - 3;
+        ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x + w / 2, cy, rr, 0, 7); ctx.fill();
+        ctx.fillStyle = '#111'; ctx.font = `800 ${Math.round(rr * 1.3)}px ${F}`; ctx.textBaseline = 'middle';
+        ctx.fillText(n.finger, x + w / 2, cy + 1); ctx.textBaseline = 'alphabetic';
+      } else if (!texImg) {
+        ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.font = `800 ${Math.min(12, w * 0.55)}px ${F}`;
+        ctx.fillText(NAMES[n.midi % 12], x + w / 2, y1 - 5);
+      }
     }
     ctx.globalAlpha = 1;
   }
@@ -893,24 +1071,24 @@ function draw(dt) {
   // ütésvonal
   pulse = Math.max(0, pulse - dt * 3);
   const lg = ctx.createLinearGradient(0, top - 26, 0, top);
-  lg.addColorStop(0, 'rgba(255,93,108,0)'); lg.addColorStop(1, `rgba(255,93,108,${0.12 + pulse * 0.35})`);
+  lg.addColorStop(0, hexA(S.line, 0)); lg.addColorStop(1, hexA(S.line, 0.12 + pulse * 0.35));
   ctx.fillStyle = lg; ctx.fillRect(0, top - 26, W, 26);
-  ctx.fillStyle = `rgba(255,93,108,${0.7 + pulse * 0.3})`; ctx.fillRect(0, top - 2, W, 2);
+  ctx.fillStyle = hexA(S.line, 0.7 + pulse * 0.3); ctx.fillRect(0, top - 2, W, 2);
 
   // részecskék és feliratok
+  ctx.textAlign = 'center';
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.vy += 600 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt * 1.5;
     if (p.life <= 0) { particles.splice(i, 1); continue; }
     ctx.globalAlpha = p.life; ctx.fillStyle = p.color;
-    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, 7); ctx.fill();
+    drawSpark(p, S.spark, F);
   }
-  ctx.textAlign = 'center';
   for (let i = floaters.length - 1; i >= 0; i--) {
     const f = floaters[i];
     f.life -= dt * 1.2; f.y -= dt * 45;
     if (f.life <= 0) { floaters.splice(i, 1); continue; }
-    ctx.globalAlpha = Math.min(1, f.life * 1.5); ctx.fillStyle = f.color; ctx.font = `800 16px ${FONT}`;
+    ctx.globalAlpha = Math.min(1, f.life * 1.5); ctx.fillStyle = f.color; ctx.font = `800 16px ${F}`;
     ctx.fillText(f.text, f.x, f.y);
   }
   ctx.globalAlpha = 1;
@@ -920,32 +1098,32 @@ function draw(dt) {
   const keyColor = (m, baseCol) => {
     const fl = flash[m];
     if (fl) { fl.life -= dt * 2.5; if (fl.life <= 0) delete flash[m]; else return '#ff5d6c'; }
-    if (held.has(m)) return active.has(m) ? '#3ecf8e' : playing ? '#ff8a95' : '#7fa3ff';
+    if (held.has(m)) return active.has(m) ? '#3ecf8e' : playing ? '#ff8a95' : S.accent;
     return active.get(m) ?? baseCol;
   };
   const label = (m, y, color) => {
     if (!labels) return;
     const cx = keyX[m] + keyW[m] / 2, fs = Math.max(7, Math.min(12, keyW[m] * 0.5));
-    ctx.font = `600 ${fs}px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = color;
+    ctx.font = `600 ${fs}px ${F}`; ctx.textAlign = 'center'; ctx.fillStyle = color;
     ctx.fillText(NAMES[m % 12] + (m % 12 === 0 ? m / 12 - 1 : ''), cx, y);
     const code = CODE_AT[m - base];
-    if (code) { ctx.font = `800 ${fs}px ${FONT}`; ctx.fillStyle = '#4f7fff'; ctx.fillText(keyChar(code), cx, y - fs - 4); }
+    if (code) { ctx.font = `800 ${fs}px ${F}`; ctx.fillStyle = '#4f7fff'; ctx.fillText(keyChar(code), cx, y - fs - 4); }
   };
   ctx.fillStyle = '#05060a'; ctx.fillRect(0, top, W, kbH);
   for (let m = LO; m <= HI; m++) if (!isBlack(m)) {
     const d = depth(m), y = top + d * 3, lip = 6 * (1 - d) + 1;
-    ctx.fillStyle = keyColor(m, '#f3f4f8');
-    ctx.beginPath(); ctx.roundRect(keyX[m] + 0.5, y, keyW[m] - 1.5, kbH - lip - d * 3, [0, 0, 4, 4]); ctx.fill();
+    ctx.fillStyle = keyColor(m, S.white);
+    ctx.beginPath(); ctx.roundRect(keyX[m] + 0.5, y, keyW[m] - 1.5, kbH - lip - d * 3, [0, 0, Math.min(4, r), Math.min(4, r)]); ctx.fill();
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(keyX[m] + 0.5, top + kbH - lip, keyW[m] - 1.5, lip);
     label(m, top + kbH - lip - 6, '#6b717c');
   }
   for (let m = LO; m <= HI; m++) if (isBlack(m)) {
-    const d = depth(m), h = kbH * 0.62, col = keyColor(m, '#1a1d24');
+    const d = depth(m), h = kbH * 0.62, col = keyColor(m, S.black);
     ctx.fillStyle = '#07080b';
     ctx.beginPath(); ctx.roundRect(keyX[m], top, keyW[m], h, [0, 0, 3, 3]); ctx.fill();
     ctx.fillStyle = col;
     ctx.beginPath(); ctx.roundRect(keyX[m] + 1.5, top, keyW[m] - 3, h - 7 + d * 5, [0, 0, 3, 3]); ctx.fill();
-    if (col === '#1a1d24') { ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(keyX[m] + 2.5, top, 2, h - 10 + d * 5); }
+    if (col === S.black) { ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(keyX[m] + 2.5, top, 2, h - 10 + d * 5); }
     label(m, top + h - 12 + d * 5, '#c9ccd3');
   }
   const sh = ctx.createLinearGradient(0, top, 0, top + 10);
@@ -955,35 +1133,36 @@ function draw(dt) {
   // kijelző
   ctx.textAlign = 'center';
   if (!notes.length) {
-    ctx.fillStyle = '#8d95a5'; ctx.font = `600 18px ${FONT}`;
+    ctx.fillStyle = muted; ctx.font = `600 18px ${F}`;
     ctx.fillText('Szabad játék – játssz bármit, vagy válassz dalt a ☰ Menüben!', W / 2, top / 2);
   } else {
     const done = score.hit + score.missed, acc = done + score.wrong ? Math.round(score.hit / (done + score.wrong) * 100) : 100;
-    ctx.textAlign = 'left'; ctx.fillStyle = '#8d95a5'; ctx.font = `600 13px ${FONT}`;
+    ctx.textAlign = 'left'; ctx.fillStyle = muted; ctx.font = `600 13px ${F}`;
     ctx.fillText(`✔ ${score.hit} / ${notes.length}   ·   pontosság ${acc}%`, 14, 24);
     ctx.textAlign = 'center';
     comboPop = Math.max(0, comboPop - dt * 4);
     if (score.combo >= 3) {
-      ctx.fillStyle = '#ffcf5a'; ctx.font = `800 ${Math.round(32 * (1 + comboPop * 0.35))}px ${FONT}`;
+      ctx.fillStyle = S.hud || '#ffcf5a'; ctx.font = `800 ${Math.round(32 * (1 + comboPop * 0.35))}px ${F}`;
       ctx.fillText(`${score.combo}×`, W / 2, 48);
-      ctx.font = `600 12px ${FONT}`; ctx.fillStyle = '#8d95a5'; ctx.fillText('sorozat', W / 2, 66);
+      ctx.font = `600 12px ${F}`; ctx.fillStyle = muted; ctx.fillText('sorozat', W / 2, 66);
     }
     if (octFlash > 0) { // jelzi, hogy a gépi billentyűk új oktávra kerültek
       octFlash = Math.max(0, octFlash - dt * 0.8);
-      ctx.globalAlpha = Math.min(1, octFlash * 2); ctx.fillStyle = '#7fa3ff'; ctx.font = `800 ${Math.round(20 + octFlash * 6)}px ${FONT}`;
+      ctx.globalAlpha = Math.min(1, octFlash * 2); ctx.fillStyle = '#7fa3ff'; ctx.font = `800 ${Math.round(20 + octFlash * 6)}px ${F}`;
       ctx.fillText(`⌨ Oktávváltás: ${rangeText()}`, W / 2, 96);
       ctx.globalAlpha = 1;
     }
     if (waiting) {
-      ctx.fillStyle = '#ffcf5a'; ctx.font = `800 17px ${FONT}`;
+      ctx.fillStyle = S.hud || '#ffcf5a'; ctx.font = `800 17px ${F}`;
       ctx.fillText('Nyomd le a világító hangokat!', W / 2, top - 40);
     } else if (!playing && t <= -LEAD + 0.01) {
-      ctx.fillStyle = '#8d95a5'; ctx.font = `600 16px ${FONT}`;
+      ctx.fillStyle = muted; ctx.font = `600 16px ${F}`;
       ctx.fillText('Szóköz: indítás', W / 2, top / 2);
     }
   }
 }
 
+applySkin(skinId);
 layout();
 showInstr();
 requestAnimationFrame(frame);
