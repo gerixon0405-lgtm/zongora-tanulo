@@ -1,0 +1,968 @@
+<!doctype html>
+<html lang="hu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zongora Tanuló</title>
+<meta name="theme-color" content="#151821">
+<link rel="icon" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@tonejs/midi@2.0.28/build/Midi.min.js"></script>
+<style>
+:root{--bg:#0c0e13;--panel:#151821;--panel2:#1d212c;--line:#2a3040;--text:#eceef3;--muted:#8d95a5;--accent:#5b8cff;--good:#3ecf8e;--warn:#ffcf5a;--bad:#ff5d6c;--kb:200px;--font:Nunito,system-ui,sans-serif}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:15px/1.45 var(--font);overflow:hidden;user-select:none}
+body{display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+#songTitle{color:var(--muted);font-weight:600;margin-right:auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:260px}
+button,label.btn{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:7px 13px;cursor:pointer;font:inherit;font-weight:600;transition:transform .08s,background .15s,box-shadow .2s,border-color .15s}
+button:hover,label.btn:hover{background:#262c3a}
+button:active,label.btn:active{transform:scale(.93)}
+button.on{background:var(--accent);border-color:var(--accent);box-shadow:0 0 16px #5b8cff55}
+.primary{background:linear-gradient(180deg,#6b98ff,#4a78f0)!important;border-color:#4a78f0!important;box-shadow:0 4px 14px #4a78f044}
+button:focus-visible,label.btn:focus-within,.card:focus-visible,.tile:focus-visible{outline:2px solid var(--warn);outline-offset:2px}
+.group{display:inline-flex;gap:4px;align-items:center}
+.group button{padding:7px 9px}
+input[type=range]{accent-color:var(--accent)}
+input[type=text]{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:inherit}
+#seek{flex:1;min-width:120px}
+#bar2{display:flex;flex-wrap:wrap;gap:14px;padding:4px 12px;background:var(--panel);font-size:12px;color:var(--muted)}
+main{position:relative;flex:1;min-height:0}
+canvas{width:100%;height:100%;display:block}
+#toast{position:fixed;left:50%;top:16px;transform:translate(-50%,-10px);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:9px 16px;opacity:0;transition:.3s;pointer-events:none;z-index:50;box-shadow:0 8px 30px #0008}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* képernyők: a billentyűzet alul mindig látszik és játszható marad */
+.screen{position:fixed;left:0;right:0;top:0;bottom:var(--kb);z-index:10;display:flex;align-items:center;justify-content:center;padding:18px;
+  background:radial-gradient(ellipse at top,#1b2340ee,#0b0d12f2 70%);backdrop-filter:blur(8px);animation:fade .25s}
+.screen[hidden]{display:none}
+@keyframes fade{from{opacity:0}}
+.panel{width:100%;max-width:960px;max-height:100%;overflow:auto;animation:rise .35s cubic-bezier(.2,1.3,.4,1)}
+@keyframes rise{from{transform:translateY(16px) scale(.98);opacity:0}}
+.phead{display:flex;align-items:center;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.phead h2{margin:0;font-size:26px;font-weight:800}
+.phead .sp{flex:1}
+.muted{color:var(--muted)}
+h3{margin:22px 0 6px}
+
+.hero{display:flex;align-items:center;gap:18px;margin-bottom:22px}
+.hero img{width:84px;height:84px;filter:drop-shadow(0 8px 24px #5b8cff66);animation:bob 3s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px) rotate(-3deg)}}
+.hero h1{margin:0;font-size:40px;font-weight:800;letter-spacing:-.5px;background:linear-gradient(90deg,#fff,#9fb8ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero p{margin:2px 0 0;color:var(--muted)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:18px;border-radius:18px;background:linear-gradient(160deg,#242a39,#181c26);border:1px solid var(--line);transition:transform .15s,box-shadow .2s,border-color .2s}
+.tile:hover{transform:translateY(-4px);border-color:var(--accent);box-shadow:0 12px 30px #0009,0 0 0 1px #5b8cff44}
+.tile .ti{font-size:34px;margin-bottom:6px;transition:transform .2s}
+.tile:hover .ti{transform:scale(1.15) rotate(-6deg)}
+.tile b{font-size:18px}
+.tile small{color:var(--muted);font-weight:400}
+.hint{color:var(--muted);text-align:center;margin-top:18px;font-size:13px}
+
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+.card{position:relative;background:linear-gradient(160deg,#222838,#191d27);border:1px solid var(--line);border-radius:16px;padding:14px;cursor:pointer;transition:transform .15s,border-color .2s,box-shadow .2s}
+.card:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:0 10px 26px #0008}
+.card.active{border-color:var(--good);box-shadow:0 0 0 1px var(--good),0 0 22px #3ecf8e33}
+.ctop{display:flex;align-items:center;gap:8px}
+.cemoji{font-size:26px}
+.card h3{margin:0;font-size:16px;flex:1}
+.card p{margin:6px 0 0;color:var(--muted);font-size:13px}
+.stars i{font-style:normal;color:#3a4052;font-size:16px}
+.stars i.on{color:var(--warn);text-shadow:0 0 10px #ffcf5a88}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:7px;background:#3ecf8e22;color:var(--good);margin-top:10px;font-weight:600}
+.badge.warn{background:#ffcf5a22;color:var(--warn)}
+.del{position:absolute;right:8px;bottom:8px;padding:2px 8px;font-size:12px;opacity:0;border-radius:8px}
+.card:hover .del{opacity:1}
+.del:hover{background:var(--bad);border-color:var(--bad)}
+.addrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.rec{background:var(--bad)!important;border-color:var(--bad)!important;animation:pulse 1s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 8px #ff5d6c22}}
+.empty{color:var(--muted);text-align:center;padding:30px;border:2px dashed var(--line);border-radius:16px}
+
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:24px;max-width:540px;width:100%;box-shadow:0 20px 60px #000a;animation:pop .3s cubic-bezier(.2,1.5,.4,1);text-align:center}
+@keyframes pop{from{transform:scale(.85);opacity:0}}
+.modal h2{margin:0 0 10px;font-size:26px;font-weight:800}
+.modal p{text-align:left}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.big{font-size:56px;letter-spacing:10px;margin:6px 0}
+.big i{font-style:normal;color:#2f3443;display:inline-block}
+.big i.on{color:var(--warn);text-shadow:0 0 24px #ffcf5a99;animation:star .55s cubic-bezier(.2,1.8,.4,1) backwards}
+@keyframes star{from{transform:scale(0) rotate(-120deg)}}
+.conf{position:absolute;top:-14px;width:9px;height:15px;border-radius:2px;pointer-events:none;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(var(--r))}}
+</style>
+</head>
+<body>
+<header>
+  <button id="menuBtn" class="primary">☰ Menü</button>
+  <span id="songTitle">Szabad játék</span>
+  <button id="play">▶ Lejátszás</button>
+  <button id="restart" title="Elölről">⏮</button>
+  <button id="wait" class="on" title="Megvárja, amíg lenyomod a helyes hangokat">⏸ Megvár</button>
+  <button id="sound" class="on" title="A dal hangjainak lejátszása">🔊</button>
+  <button id="labels" class="on" title="Feliratok a billentyűkön és a hangjegyeken">🔤</button>
+  <button id="instrBtn" title="Hangszer választása"></button>
+  <span class="group" title="A gép billentyűzetének hangtartománya (← / →)">⌨
+    <button id="octDown" aria-label="Oktávval lejjebb">◀</button><b id="oct"></b><button id="octUp" aria-label="Oktávval feljebb">▶</button></span>
+  <label>Tempó <input type="range" id="speed" min="0.25" max="1.5" step="0.05" value="1"> <span id="speedv">100%</span></label>
+  <input type="range" id="seek" min="0" max="1" step="0.001" value="0" aria-label="Pozíció a dalban">
+</header>
+<div id="bar2"><span id="snd">⏳ Zongorahang betöltése…</span><span id="status"></span><span>Szóköz: indítás / szünet · ← / →: oktáv · Esc: vissza</span></div>
+<main><canvas id="c"></canvas></main>
+<div id="toast"></div>
+
+<section class="screen" id="home"><div class="panel">
+  <div class="hero"><img src="icon.svg" alt=""><div><h1>Zongora Tanuló</h1><p id="homeStats"></p></div></div>
+  <div class="tiles">
+    <button class="tile" data-go="lesson"><span class="ti">🎓</span><b>Leckék</b><small>Lépésről lépésre</small></button>
+    <button class="tile" data-go="song"><span class="ti">🎵</span><b>Dalok</b><small>Beépített dalok</small></button>
+    <button class="tile" data-go="mine"><span class="ti">📁</span><b>Saját dalaim</b><small>Elmentett MIDI fájlok</small></button>
+    <button class="tile" data-go="instr"><span class="ti">🦆</span><b>Hangszerek</b><small>Zongora, kacsa, saját hang</small></button>
+    <button class="tile" data-go="free"><span class="ti">🎹</span><b>Szabad játék</b><small>Csak játssz!</small></button>
+  </div>
+  <p class="hint">Tipp: a menüben is játszhatsz – nyomj le egy billentyűt a zongorán vagy a gépen!</p>
+</div></section>
+
+<section class="screen" id="browse" hidden><div class="panel">
+  <div class="phead"><button data-back>← Vissza</button><h2 id="browseTitle"></h2><span class="sp"></span>
+    <label class="btn primary" id="addMidi" hidden>＋ MIDI hozzáadása<input type="file" id="file" accept=".mid,.midi" multiple hidden></label></div>
+  <div class="grid" id="cards"></div>
+  <p class="empty" id="empty" hidden>Még nincs elmentett dalod.<br>Adj hozzá MIDI fájlokat a gombbal, vagy egyszerűen húzd ide őket!</p>
+</div></section>
+
+<section class="screen" id="instr" hidden><div class="panel">
+  <div class="phead"><button data-back>← Vissza</button><h2>Hangszerek</h2></div>
+  <div class="grid" id="instrCards"></div>
+  <h3>＋ Saját hang hozzáadása</h3>
+  <p class="muted">Vegyél fel bármilyen hangot (kacsa, kutya, a saját hangod…), vagy tölts fel egy hangfájlt. Az app felismeri a hang magasságát, és minden billentyűn a megfelelő magasságon szólaltatja meg.</p>
+  <div class="addrow">
+    <input type="text" id="sndEmoji" value="🎤" maxlength="4" style="width:58px;text-align:center" aria-label="Ikon">
+    <input type="text" id="sndName" placeholder="Név, pl. Kutya" maxlength="24" aria-label="Név">
+    <button id="recBtn" class="primary">🎙 Felvétel</button>
+    <label class="btn">📂 Hangfájl<input type="file" id="sndFile" accept="audio/*" hidden></label>
+  </div>
+</div></section>
+
+<section class="screen" id="intro" hidden><div class="modal">
+  <h2 id="introTitle"></h2><p id="introText"></p>
+  <div class="row"><button data-back>← Vissza</button><button class="primary" id="introGo">▶ Kezdés (Szóköz)</button></div>
+</div></section>
+
+<section class="screen" id="result" hidden><div class="modal">
+  <h2 id="resTitle"></h2><div class="big" id="resStars"><i>★</i><i>★</i><i>★</i></div><p id="resText" style="text-align:center"></p>
+  <div class="row"><button id="resAgain">↻ Újra</button><button class="primary" id="resNext">Következő ▶</button><button data-back>☰ Vissza</button></div>
+</div></section>
+
+<script>
+const LO = 21, HI = 108, LOOK = 3, LEAD = 2; // 88 billentyű, 3 mp előre látszik, 2 mp felvezetés
+const COLORS = ['#5b8cff', '#3ecf8e', '#f5a623', '#e85d75', '#b07cff'];
+// magyar hangnevek: H = angol B, B = angol A#
+const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'B', 'H'];
+const FONT = 'Nunito, system-ui, sans-serif';
+const noteName = m => NAMES[m % 12] + (Math.floor(m / 12) - 1);
+const isBlack = m => [1, 3, 6, 8, 10].includes(m % 12);
+const $ = id => document.getElementById(id);
+const cv = $('c'), ctx = cv.getContext('2d');
+const fmtTime = s => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+
+// ================= könyvtár: leckék és dalok (mind közkincs) =================
+// jelölés: C4 = középső C, H = angol B, # = félhanggal feljebb, :2 = két ütés, C4+E4+G4 = akkord, R = szünet
+// 0. sáv = jobb kéz (kék), 1. sáv = bal kéz (zöld)
+const LIB = [
+  { id: 'l1', kind: 'lesson', title: '1. A középső C', bpm: 80, wait: true,
+    text: 'A középső C (C4) a két fekete billentyűből álló csoport bal oldalán lévő fehér billentyű, nagyjából a zongora közepén. A gép billentyűzetén: <b>Q</b>. Nyomd le, amikor a hang eléri a piros vonalat!',
+    tracks: ['C4:2 C4:2 C4:2 C4:2'] },
+  { id: 'l2', kind: 'lesson', title: '2. Öt ujj: C D E F G', bpm: 80, wait: true,
+    text: 'Tedd a jobb hüvelykujjad a C-re, a többi ujjad sorban a D, E, F és G billentyűre. Mindegyik ujj egy billentyűért felel. Gépen: <b>Q W E R T</b>.',
+    tracks: ['C4 D4 E4 F4 G4:2 F4 E4 D4 C4:2 C4 E4 G4 E4 C4:4'] },
+  { id: 'l3', kind: 'lesson', title: '3. Bal kéz a mélyben', bpm: 80, wait: true,
+    text: 'A bal kéz általában a mélyebb hangokat játssza. Most a C3-tól a G3-ig mész fel és vissza, a bal kisujjad van a C-n. Gépen az alsó sor: <b>Y X C V B</b>.',
+    tracks: ['', 'C3 D3 E3 F3 G3:2 F3 E3 D3 C3:2 G3:2 C3:2'] },
+  { id: 'l4', kind: 'lesson', title: '4. Fekete billentyűk', bpm: 75, wait: true,
+    text: 'A fekete billentyűk a félhangok: a C# a C és a D között van. Ebben a leckében minden billentyűt sorra veszel C-től C-ig. Gépen a fekete billentyűk a számsoron vannak: <b>2 3 5 6 7</b>.',
+    tracks: ['C4 C#4 D4 D#4 E4:2 F4 F#4 G4 G#4 A4 A#4 H4 C5:2'] },
+  { id: 'l5', kind: 'lesson', title: '5. Akkordok', bpm: 70, wait: true,
+    text: 'Az akkord több hang egyszerre. Nyomd le a három hangot egyszerre! C-dúr: C E G (<b>Q E T</b>), F-dúr: F A C (<b>R Z I</b>), G-dúr: G H D (<b>T U O</b>).',
+    tracks: ['C4+E4+G4:2 C4+E4+G4:2 F4+A4+C5:2 F4+A4+C5:2 G4+H4+D5:2 G4+H4+D5:2 C4+E4+G4:4'] },
+  { id: 'l6', kind: 'lesson', title: '6. Két kéz együtt', bpm: 80, wait: true,
+    text: 'Most a két kezed együtt játszik: a kék hangok a jobb kéznek, a zöldek a bal kéznek szólnak. Ha a két kéz hangja egyszerre érkezik, egyszerre nyomd le őket.',
+    tracks: ['C4 D4 E4 F4 G4:2 G4:2 E4 F4 G4 E4 C4:4', 'C3:4 G3:4 C3:4 C3:4'] },
+  { id: 'l7', kind: 'lesson', title: '7. Tartsd a tempót', bpm: 70, wait: false,
+    text: 'Ebben a leckében a dal nem vár rád: neked kell lépést tartanod vele. Figyeld a hangokat már jóval előre, és próbálj pontosan a piros vonalnál leütni!',
+    tracks: ['C4 E4 G4 E4 C4 E4 G4:2 D4 F4 A4 F4 D4 F4 A4:2 C4 E4 G4 C5 G4:2 C4:2'] },
+
+  { id: 's-boci', kind: 'song', title: 'Boci, boci tarka', desc: 'Magyar népdal', bpm: 100,
+    tracks: ['C4:.5 E4:.5 C4:.5 E4:.5 G4 G4 C4:.5 E4:.5 C4:.5 E4:.5 G4 G4 C5:.5 H4:.5 A4:.5 G4:.5 F4 A4 G4:.5 F4:.5 E4:.5 D4:.5 C4 C4',
+             'C3:4 C3:4 F3:4 G3:2 C3:2'] },
+  { id: 's-mary', kind: 'song', title: 'Mary bárányka', desc: 'Amerikai gyerekdal', bpm: 110,
+    tracks: ['E4 D4 C4 D4 E4 E4 E4:2 D4 D4 D4:2 E4 G4 G4:2 E4 D4 C4 D4 E4 E4 E4 E4 D4 D4 E4 D4 C4:4',
+             'C3:4 C3:4 G3:4 C3:4 C3:4 C3:4 G3:4 C3:4'] },
+  { id: 's-twinkle', kind: 'song', title: 'Ragyogj, kis csillag', desc: 'Francia népdal (Mozart variációiból ismert)', bpm: 100,
+    tracks: ['C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2 G4 G4 F4 F4 E4 E4 D4:2 G4 G4 F4 F4 E4 E4 D4:2 C4 C4 G4 G4 A4 A4 G4:2 F4 F4 E4 E4 D4 D4 C4:2',
+             'C3:2 C3:2 F3:2 C3:2 F3:2 C3:2 G3:2 C3:2 C3:2 F3:2 C3:2 G3:2 C3:2 F3:2 C3:2 G3:2 C3:2 C3:2 F3:2 C3:2 F3:2 C3:2 G3:2 C3:2'] },
+  { id: 's-ode', kind: 'song', title: 'Örömóda', desc: 'Beethoven: IX. szimfónia', bpm: 120,
+    tracks: ['E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4:1.5 D4:.5 D4:2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4:1.5 C4:.5 C4:2',
+             'C3:4 G3:4 C3:4 G3:4 C3:4 G3:4 C3:2 G3:2 C3:4'] },
+  { id: 's-bday', kind: 'song', title: 'Boldog születésnapot', desc: 'Mildred és Patty Hill', bpm: 100,
+    tracks: ['G4:.75 G4:.25 A4 G4 C5 H4:2 G4:.75 G4:.25 A4 G4 D5 C5:2 G4:.75 G4:.25 G5 E5 C5 H4 A4 F5:.75 F5:.25 E5 C5 D5 C5:3',
+             'R C3:3 G3:3 G3:3 C3:3 C3:3 F3:3 C3:1.5 G3:1.5 C3:3'] },
+  { id: 's-jingle', kind: 'song', title: 'Jingle Bells', desc: 'James Lord Pierpont, refrén', bpm: 140,
+    tracks: ['E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4:1.5 D4:.5 E4:4 F4 F4 F4:1.5 F4:.5 F4 E4 E4 E4:.5 E4:.5 E4 D4 D4 E4 D4:2 G4:2 E4 E4 E4:2 E4 E4 E4:2 E4 G4 C4:1.5 D4:.5 E4:4 F4 F4 F4 F4 F4 E4 E4 E4:.5 E4:.5 G4 G4 F4 D4 C4:4',
+             'C3:4 C3:4 C3:4 C3:4 F3:4 C3:4 G3:4 G3:4 C3:4 C3:4 C3:4 C3:4 F3:4 C3:4 G3:4 C3:4'] },
+  { id: 's-elise', kind: 'song', title: 'Für Elise (eleje)', desc: 'Beethoven, jobb kéz', bpm: 70,
+    tracks: ['E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 H4:.5 D5:.5 C5:.5 A4:1.5 C4:.5 E4:.5 A4:.5 H4:1.5 E4:.5 G#4:.5 H4:.5 C5:1.5 E4:.5 E5:.5 D#5:.5 E5:.5 D#5:.5 E5:.5 H4:.5 D5:.5 C5:.5 A4:1.5 C4:.5 E4:.5 A4:.5 H4:1.5 E4:.5 C5:.5 H4:.5 A4:3'] },
+];
+
+const IDX = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, H: 11 };
+function parseItem(it) {
+  const spb = 60 / it.bpm, list = [];
+  it.tracks.forEach((s, track) => {
+    let x = 0;
+    for (const tok of s.split(/\s+/).filter(Boolean)) {
+      const [ns, len = '1'] = tok.split(':');
+      for (const nm of ns.split('+')) {
+        if (nm === 'R') continue;
+        const p = /^([CDEFGAH])(#?)(\d)$/.exec(nm);
+        if (!p) throw new Error(`Hibás hang a(z) ${it.title} dalban: ${nm}`);
+        list.push({ midi: 12 * (+p[3] + 1) + IDX[p[1]] + (p[2] ? 1 : 0), time: x * spb, duration: len * spb * 0.92, velocity: 0.7, track });
+      }
+      x += +len;
+    }
+  });
+  return list;
+}
+function midiNotes(midi) {
+  const list = []; let ti = 0;
+  midi.tracks.forEach(tr => {
+    if (!tr.notes.length || tr.instrument.percussion) return;
+    tr.notes.forEach(n => list.push({ midi: n.midi, time: n.time, duration: n.duration, velocity: n.velocity, track: ti }));
+    ti++;
+  });
+  return list;
+}
+
+// melyik oktávtól fér el az egész dal a gép billentyűzetén (32 hang); null, ha sehogy
+function fitBase(list) {
+  if (!list.length) return null;
+  let lo = HI, hi = LO;
+  for (const n of list) { lo = Math.min(lo, n.midi); hi = Math.max(hi, n.midi); }
+  if (lo >= 48 && hi <= 79) return 48; // az alapállás (Q = C4) az elsődleges, erre hivatkoznak a leckék
+  const b = Math.floor(lo / 12) * 12;
+  return hi <= b + 31 && b >= 12 && b <= 84 ? b : null;
+}
+
+// ================= tárolás =================
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const best = store.get('zt-best', {});
+function saveBest(id, s) { if (s > (best[id] || 0)) { best[id] = s; store.set('zt-best', best); } }
+
+// IndexedDB: elmentett MIDI fájlok és saját hangok
+const dbp = new Promise((res, rej) => {
+  const r = indexedDB.open('zongora-tanulo', 1);
+  r.onupgradeneeded = () => {
+    r.result.createObjectStore('songs', { keyPath: 'id', autoIncrement: true });
+    r.result.createObjectStore('sounds', { keyPath: 'id', autoIncrement: true });
+  };
+  r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+});
+async function idb(name, mode, fn) {
+  const db = await dbp;
+  return new Promise((res, rej) => {
+    const tx = db.transaction(name, mode), req = fn(tx.objectStore(name));
+    tx.oncomplete = () => res(req.result); tx.onerror = () => rej(tx.error);
+  });
+}
+const dbAll = s => idb(s, 'readonly', st => st.getAll());
+const dbPut = (s, v) => idb(s, 'readwrite', st => st.put(v));
+const dbDel = (s, k) => idb(s, 'readwrite', st => st.delete(k));
+
+// ================= állapot =================
+let notes = [], dur = 0, t = 0, next = 0, missIdx = 0, playing = false, wait = true, sound = true, speed = 1, labels = true;
+let waiting = false, waitStart = 0, current = null, scoring = false, list = null;
+const held = new Set(), hit = new Set();
+let score;
+const resetScore = () => score = { hit: 0, perfect: 0, wrong: 0, missed: 0, combo: 0, maxCombo: 0 };
+resetScore();
+const press = {}, flash = {}, particles = [], floaters = [];
+let pulse = 0, comboPop = 0;
+
+// ================= elrendezés =================
+let keyX = {}, keyW = {}, kbH = 0, W = 0, H = 0;
+function layout() {
+  const dpr = devicePixelRatio || 1;
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const ww = W / 52; kbH = Math.min(H * 0.3, ww * 6);
+  document.documentElement.style.setProperty('--kb', kbH + 'px');
+  let wi = 0;
+  for (let m = LO; m <= HI; m++) {
+    if (isBlack(m)) { keyX[m] = wi * ww - ww * 0.3; keyW[m] = ww * 0.6; }
+    else { keyX[m] = wi * ww; keyW[m] = ww; wi++; }
+  }
+}
+addEventListener('resize', layout);
+
+// ================= hang =================
+const ac = new AudioContext();
+const out = ac.createGain(); out.gain.value = 0.8;
+out.connect(ac.createDynamicsCompressor()).connect(ac.destination); // sok hangnál se torzuljon
+
+// Salamander Grand Piano minták (minden 3. hang, a köztesek hangolással)
+const samples = {};
+let samplesReady = false;
+(async () => {
+  const names = { 0: 'C', 3: 'Ds', 6: 'Fs', 9: 'A' };
+  try {
+    await Promise.all(Array.from({ length: 30 }, (_, i) => LO + i * 3).map(async m => {
+      const r = await fetch(`https://tonejs.github.io/audio/salamander/${names[m % 12]}${Math.floor(m / 12) - 1}.mp3`);
+      if (!r.ok) throw new Error(r.status);
+      samples[m] = await ac.decodeAudioData(await r.arrayBuffer());
+    }));
+    samplesReady = true; $('snd').textContent = '🎹 Zongorahang betöltve';
+  } catch { $('snd').textContent = '⚠ A zongorahang nem töltődött be (kell internet), egyszerű hang szól'; }
+})();
+
+function normalize(buf) {
+  let peak = 0;
+  for (let c = 0; c < buf.numberOfChannels; c++) for (const v of buf.getChannelData(c)) peak = Math.max(peak, Math.abs(v));
+  if (peak < 0.01) return null;
+  for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] *= 0.9 / peak; }
+  return buf;
+}
+// felvétel előkészítése: eleji csend levágása, max 4 mp
+function prepare(buf) {
+  if (!normalize(buf)) return null;
+  const d = buf.getChannelData(0);
+  let s = 0; while (s < d.length && Math.abs(d[s]) < 0.05) s++;
+  s = Math.max(0, s - 100);
+  const len = Math.min(d.length - s, buf.sampleRate * 4);
+  const nb = ac.createBuffer(buf.numberOfChannels, len, buf.sampleRate);
+  for (let c = 0; c < buf.numberOfChannels; c++) nb.copyToChannel(buf.getChannelData(c).subarray(s, s + len), c);
+  const fade = Math.min(len, Math.floor(buf.sampleRate * 0.03)); // halk vége, ne pattanjon
+  for (let c = 0; c < nb.numberOfChannels; c++) { const x = nb.getChannelData(c); for (let i = 0; i < fade; i++) x[len - 1 - i] *= i / fade; }
+  return nb;
+}
+// hangmagasság felismerése autokorrelációval -> MIDI hangszám (lehet tört); ha nem megy, C4
+function detectRoot(buf) {
+  const d = buf.getChannelData(0), sr = buf.sampleRate, N = 4096;
+  if (d.length < N + sr * 0.03) return 60;
+  const x = d.subarray(Math.floor(sr * 0.03), Math.floor(sr * 0.03) + N);
+  let r0 = 0; for (let i = 0; i < N; i++) r0 += x[i] * x[i];
+  const maxLag = Math.floor(sr / 60), r = new Float32Array(maxLag + 1);
+  for (let lag = 1; lag <= maxLag; lag++) { let s = 0; for (let i = 0; i < N - lag; i++) s += x[i] * x[i + lag]; r[lag] = s / r0; }
+  let lag = 1; while (lag < maxLag && r[lag] > 0) lag++; // az első csúcs előtti lejtőt átugorjuk
+  let bestLag = 0, bestR = 0;
+  for (; lag <= maxLag; lag++) if (r[lag] > bestR) { bestR = r[lag]; bestLag = lag; }
+  return bestR > 0.4 ? 69 + 12 * Math.log2(sr / bestLag / 440) : 60;
+}
+async function render(len, build) {
+  const oc = new OfflineAudioContext(1, Math.ceil(44100 * len), 44100);
+  build(oc);
+  return normalize(await oc.startRendering());
+}
+const makeDuck = () => render(0.32, oc => {
+  const o = oc.createOscillator(), g = oc.createGain();
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(440, 0); o.frequency.linearRampToValueAtTime(500, 0.04); o.frequency.exponentialRampToValueAtTime(360, 0.28);
+  [[1300, 4], [2700, 7]].forEach(([f, q]) => { const bp = oc.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; o.connect(bp).connect(g); });
+  g.gain.setValueAtTime(0, 0); g.gain.linearRampToValueAtTime(1, 0.015); g.gain.setValueAtTime(1, 0.12); g.gain.exponentialRampToValueAtTime(0.001, 0.3);
+  g.connect(oc.destination); o.start(); o.stop(0.32);
+});
+const makeBell = () => render(2.5, oc => {
+  [[1, 1], [2, 0.5], [2.76, 0.35], [5.4, 0.15]].forEach(([k, a]) => {
+    const o = oc.createOscillator(), g = oc.createGain();
+    o.frequency.value = 523.25 * k;
+    g.gain.setValueAtTime(a, 0); g.gain.exponentialRampToValueAtTime(0.001, 2.4 / Math.sqrt(k));
+    o.connect(g).connect(oc.destination); o.start(); o.stop(2.5);
+  });
+});
+
+// hangszerek: beépítettek + saját hangok
+const instruments = {
+  piano: { name: 'Zongora', emoji: '🎹', desc: 'Igazi hangversenyzongora' },
+  synth: { name: 'Szinti', emoji: '🎛', desc: 'Lágy szintetizátor' },
+  duck: { name: 'Kacsa', emoji: '🦆', desc: 'Háp-háp, minden hangon' },
+  bell: { name: 'Csengő', emoji: '🔔', desc: 'Csilingelő harangjáték' },
+};
+let instrId = store.get('zt-instr', 'piano');
+makeDuck().then(b => Object.assign(instruments.duck, { buffer: b, root: 69.6 }));
+makeBell().then(b => Object.assign(instruments.bell, { buffer: b, root: 72 }));
+dbAll('sounds').then(async recs => {
+  for (const r of recs) {
+    try {
+      const buf = prepare(await ac.decodeAudioData(r.data.slice(0)));
+      if (buf) instruments['c:' + r.id] = { name: r.name, emoji: r.emoji, desc: 'Saját hang', buffer: buf, root: detectRoot(buf), dbId: r.id };
+    } catch {}
+  }
+  if (!instruments[instrId]) instrId = 'piano';
+  showInstr();
+}).catch(() => {});
+const curInstr = () => instruments[instrId] || instruments.piano;
+function showInstr() { const i = curInstr(); $('instrBtn').textContent = `${i.emoji} ${i.name}`; }
+function selectInstr(id) { instrId = id; store.set('zt-instr', id); showInstr(); renderInstr(); preview(); }
+function preview() { [0, 4, 7, 12].forEach((d, k) => setTimeout(() => voice(60 + d, 0.7)(ac.currentTime + 0.35), k * 120)); }
+
+// elindít egy hangot az aktuális hangszerrel; a visszaadott függvénnyel lehet elengedni
+function voice(m, vel = 0.7) {
+  ac.resume();
+  const now = ac.currentTime, g = ac.createGain(), srcs = [], ins = curInstr();
+  g.connect(out);
+  const play = (buffer, root, gain) => {
+    const src = ac.createBufferSource();
+    src.buffer = buffer; src.playbackRate.value = 2 ** ((m - root) / 12);
+    g.gain.value = gain; src.connect(g); src.start(now); srcs.push(src);
+  };
+  if (instrId === 'piano' && samplesReady) {
+    const s = LO + Math.round((m - LO) / 3) * 3;
+    play(samples[s], s, 0.3 + vel * 0.9);
+  } else if (ins.buffer) {
+    play(ins.buffer, ins.root, 0.25 + vel * 0.75);
+  } else { // szintetizátor (és tartalék, amíg a minták nincsenek meg)
+    g.gain.setValueAtTime(0, now);
+    g.gain.linearRampToValueAtTime(0.2 * vel, now + 0.005);
+    g.gain.setTargetAtTime(0, now + 0.005, 0.9);
+    const f = 440 * 2 ** ((m - 69) / 12);
+    [[f, 'triangle', 1], [f * 2, 'sine', 0.3]].forEach(([fr, type, a]) => {
+      const o = ac.createOscillator(), og = ac.createGain();
+      o.type = type; o.frequency.value = fr; og.gain.value = a;
+      o.connect(og).connect(g); o.start(now); srcs.push(o);
+    });
+  }
+  return (when = ac.currentTime) => {
+    g.gain.setTargetAtTime(0, when, 0.12);
+    srcs.forEach(s => s.stop(when + 1.5));
+  };
+}
+// apró felületi hangok a gombokhoz
+function blip(f = 900, len = 0.06, vol = 0.05) {
+  ac.resume();
+  const o = ac.createOscillator(), g = ac.createGain(), now = ac.currentTime;
+  o.frequency.setValueAtTime(f, now); o.frequency.exponentialRampToValueAtTime(f * 1.5, now + len);
+  g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.0001, now + len);
+  o.connect(g).connect(out); o.start(now); o.stop(now + len);
+}
+
+// ================= effektek =================
+const keyTop = () => H - kbH;
+function spark(m, color, n) {
+  const x = keyX[m] + keyW[m] / 2, y = keyTop();
+  for (let i = 0; i < n; i++)
+    particles.push({ x, y, vx: (Math.random() - 0.5) * 260, vy: -(Math.random() * 280 + 80), life: 1, size: 1.5 + Math.random() * 2.5, color });
+}
+function floater(text, m, color) { floaters.push({ text, x: keyX[m] + keyW[m] / 2, y: keyTop() - 30, life: 1, color }); }
+let toastTimer;
+function toast(msg) {
+  $('toast').textContent = msg; $('toast').classList.add('show');
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').classList.remove('show'), 2600);
+}
+function confetti() {
+  const box = $('result');
+  for (let i = 0; i < 80; i++) {
+    const d = document.createElement('i');
+    d.className = 'conf'; d.style.left = Math.random() * 100 + '%'; d.style.background = COLORS[i % COLORS.length];
+    d.style.animationDuration = 1.6 + Math.random() * 1.4 + 's'; d.style.animationDelay = Math.random() * 0.5 + 's';
+    d.style.setProperty('--r', (Math.random() * 900 - 450) + 'deg');
+    box.append(d); setTimeout(() => d.remove(), 3600);
+  }
+}
+
+// ================= bemenet =================
+function noteOn(m) {
+  held.add(m);
+  if (!notes.length) { spark(m, '#5b8cff', 5); return; }
+  for (let i = 0; i < notes.length; i++) {
+    const n = notes[i];
+    if (n.time > t + 0.25) break;
+    if (n.midi === m && !hit.has(i) && Math.abs(n.time - t) < 0.25) { onHit(i); return; }
+  }
+  if (playing) { score.wrong++; score.combo = 0; flash[m] = { life: 1 }; } // rossz hang
+  else spark(m, '#5b8cff', 5);
+}
+const noteOff = m => held.delete(m);
+
+function onHit(i) {
+  const n = notes[i], col = COLORS[n.track % COLORS.length];
+  hit.add(i);
+  const perfect = Math.abs(n.time - t) < 0.09 && !(waiting && performance.now() - waitStart > 400);
+  score.hit++; if (perfect) score.perfect++;
+  score.combo++; score.maxCombo = Math.max(score.maxCombo, score.combo);
+  spark(n.midi, col, perfect ? 22 : 12);
+  floater(perfect ? 'Tökéletes!' : 'Jó!', n.midi, perfect ? '#ffcf5a' : '#c9d4ff');
+  pulse = 1; if (score.combo >= 3) comboPop = 1;
+}
+
+// MIDI-zongora: zongorahangnál a hangszer maga szól, más hangszernél az app szólaltatja meg
+const midiVoices = {};
+if (!navigator.requestMIDIAccess) {
+  $('status').textContent = 'Ez a böngésző nem támogatja a MIDI-t (Chrome vagy Edge kell)';
+} else {
+  navigator.requestMIDIAccess().then(acc => {
+    const bind = () => {
+      const ins = [...acc.inputs.values()];
+      ins.forEach(i => i.onmidimessage = ({ data: [s, n, v] }) => {
+        const c = s & 0xf0;
+        if (c === 0x90 && v > 0) {
+          midiVoices[n]?.();
+          if (instrId !== 'piano') midiVoices[n] = voice(n, v / 127);
+          noteOn(n);
+        } else if (c === 0x80 || c === 0x90) { midiVoices[n]?.(); delete midiVoices[n]; noteOff(n); }
+      });
+      $('status').textContent = ins.length ? '🎹 ' + ins.map(i => i.name).join(', ')
+        : 'Nincs MIDI-zongora csatlakoztatva – játszhatsz a gép billentyűzetén is';
+    };
+    bind(); acc.onstatechange = bind;
+  }, () => $('status').textContent = 'A MIDI-hozzáférést elutasították');
+}
+
+// gép billentyűzete, fizikai pozíció szerint: alsó két sor = alsó oktáv, felső két sor (számokkal) = felső oktávok
+const PC = {};
+['KeyZ', 'KeyS', 'KeyX', 'KeyD', 'KeyC', 'KeyV', 'KeyG', 'KeyB', 'KeyH', 'KeyN', 'KeyJ', 'KeyM',
+ 'Comma', 'KeyL', 'Period', 'Semicolon', 'Slash'].forEach((c, i) => PC[c] = i);
+['KeyQ', 'Digit2', 'KeyW', 'Digit3', 'KeyE', 'KeyR', 'Digit5', 'KeyT', 'Digit6', 'KeyY', 'Digit7', 'KeyU',
+ 'KeyI', 'Digit9', 'KeyO', 'Digit0', 'KeyP', 'BracketLeft', 'Equal', 'BracketRight'].forEach((c, i) => PC[c] = 12 + i);
+const CODE_AT = {}; for (const [c, o] of Object.entries(PC)) CODE_AT[o] = c; // átfedésnél a felső sor felirata látszik
+// feliratok: a böngésző megmondja a valódi kiosztást; ha nem, magyar QWERTZ-t feltételezünk
+const HU = { KeyZ: 'Y', KeyY: 'Z', Comma: ',', Period: '.', Semicolon: 'É', Slash: '-', Digit0: 'Ö', BracketLeft: 'Ő', Equal: 'Ó', BracketRight: 'Ú' };
+let layoutMap;
+navigator.keyboard?.getLayoutMap?.().then(m => layoutMap = m, () => {});
+const keyChar = c => (layoutMap?.get(c) ?? HU[c] ?? c.replace(/^(Key|Digit)/, '')).toUpperCase();
+
+let base = 48; // az alsó sor C-je (C3); 12..84 között váltható, így mind a 88 billentyű elérhető
+const rangeText = () => noteName(Math.max(LO, base)) + '–' + noteName(Math.min(HI, base + 31));
+const showOct = () => $('oct').textContent = rangeText();
+const shiftOct = d => { base = Math.min(84, Math.max(12, base + d * 12)); showOct(); };
+$('octDown').onclick = () => shiftOct(-1);
+$('octUp').onclick = () => shiftOct(1);
+showOct();
+
+const pcDown = {}; // lenyomott gépi billentyű -> {m, release}, hogy oktávváltás után is a jó hangot engedje el
+addEventListener('keydown', e => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'INPUT') return;
+  const scr = openScreen();
+  if (e.code === 'Escape') { goBack(); return; }
+  if (e.code === 'Space') {
+    e.preventDefault();
+    if (scr === 'intro') startSong(); else if (scr === 'result') startSong(); else if (!scr) setPlaying(!playing);
+    return;
+  }
+  if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') { e.preventDefault(); shiftOct(e.code === 'ArrowLeft' ? -1 : 1); return; }
+  if (!(e.code in PC)) return;
+  e.preventDefault();
+  const m = base + PC[e.code];
+  if (m < LO || m > HI || pcDown[e.code]) return;
+  pcDown[e.code] = { m, release: voice(m, 0.75) };
+  noteOn(m);
+});
+addEventListener('keyup', e => {
+  const d = pcDown[e.code]; if (!d) return;
+  d.release(); noteOff(d.m); delete pcDown[e.code];
+});
+addEventListener('blur', () => Object.keys(pcDown).forEach(c => dispatchEvent(new KeyboardEvent('keyup', { code: c }))));
+
+// ================= képernyők =================
+const SCREENS = ['home', 'browse', 'instr', 'intro', 'result'];
+const openScreen = () => SCREENS.find(id => !$(id).hidden);
+let browseKind = 'lesson', instrFrom = 'home';
+function show(id) {
+  if (id) setPlaying(false);
+  SCREENS.forEach(s => $(s).hidden = s !== id);
+  if (id === 'home') renderHome();
+}
+function goBack() {
+  const s = openScreen();
+  if (s === 'browse') show('home');
+  else if (s === 'instr') show(instrFrom);
+  else if (s === 'intro' || s === 'result') current?.kind ? openBrowse(current.kind) : show('home');
+  else if (s === 'home' && (notes.length || current === null)) show(null);
+}
+document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { blip(600); goBack(); });
+document.querySelectorAll('.tile').forEach(b => b.onclick = () => {
+  blip();
+  const g = b.dataset.go;
+  if (g === 'free') { load([], null); show(null); toast('🎹 Szabad játék: játssz bármit!'); }
+  else if (g === 'instr') { instrFrom = 'home'; renderInstr(); show('instr'); }
+  else openBrowse(g);
+});
+$('menuBtn').onclick = () => show('home');
+$('instrBtn').onclick = () => { instrFrom = null; renderInstr(); show('instr'); };
+
+function renderHome() {
+  const all = LIB.length * 3, got = LIB.reduce((s, it) => s + (best[it.id] || 0), 0);
+  const lessons = LIB.filter(i => i.kind === 'lesson'), done = lessons.filter(i => best[i.id]).length;
+  $('homeStats').textContent = `★ ${got} / ${all} csillag · ${done} / ${lessons.length} lecke teljesítve`;
+}
+
+function makeCard({ emoji, title, desc, stars, badge, warn, active, onClick, onDelete }) {
+  const c = document.createElement('div');
+  c.className = 'card' + (active ? ' active' : ''); c.tabIndex = 0; c.setAttribute('role', 'button');
+  const top = document.createElement('div'); top.className = 'ctop';
+  if (emoji) { const e = document.createElement('span'); e.className = 'cemoji'; e.textContent = emoji; top.append(e); }
+  const h = document.createElement('h3'); h.textContent = title; top.append(h);
+  if (stars !== undefined) {
+    const s = document.createElement('span'); s.className = 'stars'; s.title = `${stars} csillag`;
+    s.innerHTML = [0, 1, 2].map(i => `<i class="${i < stars ? 'on' : ''}">★</i>`).join(''); top.append(s);
+  }
+  c.append(top);
+  if (desc) { const p = document.createElement('p'); p.textContent = desc; c.append(p); }
+  if (badge) { const b = document.createElement('span'); b.className = 'badge' + (warn ? ' warn' : ''); b.textContent = badge; c.append(b); }
+  if (onDelete) {
+    const x = document.createElement('button'); x.className = 'del'; x.textContent = '🗑'; x.title = 'Törlés';
+    x.onclick = e => { e.stopPropagation(); onDelete(); }; c.append(x);
+  }
+  c.onclick = () => { blip(); onClick(); };
+  c.onkeydown = e => { if (e.key === 'Enter') c.onclick(); };
+  return c;
+}
+const kbBadge = ok => ({ badge: ok ? '⌨ billentyűzetbarát' : '⌨ oktávváltással', warn: !ok });
+
+async function openBrowse(kind) {
+  browseKind = kind;
+  $('browseTitle').textContent = { lesson: '🎓 Leckék', song: '🎵 Dalok', mine: '📁 Saját dalaim' }[kind];
+  $('addMidi').hidden = kind !== 'mine';
+  const cards = $('cards'); cards.innerHTML = '';
+  $('empty').hidden = true;
+  if (kind === 'mine') {
+    let recs = [];
+    try { recs = (await dbAll('songs')).sort((a, b) => b.added - a.added); } catch { toast('⚠ A mentett dalok nem érhetők el.'); }
+    list = recs;
+    $('empty').hidden = recs.length > 0;
+    for (const r of recs) cards.append(makeCard({
+      emoji: '🎼', title: r.name, desc: `${r.count} hang · ${fmtTime(r.dur)}`, stars: best['midi:' + r.id] || 0, ...kbBadge(r.fit),
+      onClick: () => openMine(r),
+      onDelete: async () => {
+        if (!confirm(`Biztosan törlöd ezt a dalt: ${r.name}?`)) return;
+        await dbDel('songs', r.id); delete best['midi:' + r.id]; store.set('zt-best', best); openBrowse('mine');
+      },
+    }));
+  } else {
+    list = LIB.filter(i => i.kind === kind);
+    for (const it of list) cards.append(makeCard({
+      title: it.title, desc: it.desc || it.text.replace(/<[^>]+>/g, '').slice(0, 80) + '…',
+      stars: best[it.id] || 0, ...kbBadge(fitBase(parseItem(it)) !== null), onClick: () => openItem(it),
+    }));
+  }
+  show('browse');
+}
+
+// ---- saját MIDI fájlok ----
+async function saveMidi(file) {
+  const data = await file.arrayBuffer();
+  let notesOf;
+  try { notesOf = midiNotes(new Midi(data)); } catch { toast(`⚠ ${file.name}: nem érvényes MIDI fájl`); return null; }
+  const rec = { name: file.name.replace(/\.midi?$/i, ''), data, added: Date.now(), count: notesOf.length,
+    dur: notesOf.reduce((d, n) => Math.max(d, n.time + n.duration), 0), fit: fitBase(notesOf) !== null };
+  try { rec.id = await dbPut('songs', rec); } catch { toast('⚠ Nem sikerült elmenteni.'); return null; }
+  return rec;
+}
+async function addMidiFiles(files) {
+  const saved = [];
+  for (const f of files) { const r = await saveMidi(f); if (r) saved.push(r); }
+  if (!saved.length) return;
+  toast(saved.length === 1 ? `💾 Elmentve: ${saved[0].name}` : `💾 ${saved.length} dal elmentve`);
+  if (saved.length === 1) openMine(saved[0]); else openBrowse('mine');
+}
+function openMine(r) {
+  openItem({ id: 'midi:' + r.id, kind: 'mine', title: r.name, desc: `Saját dal · ${r.count} hang · ${fmtTime(r.dur)}` }, midiNotes(new Midi(r.data)));
+}
+$('file').onchange = e => { addMidiFiles([...e.target.files]); e.target.value = ''; };
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => {
+  e.preventDefault();
+  const files = [...e.dataTransfer.files];
+  const midis = files.filter(f => /\.midi?$/i.test(f.name)), audio = files.find(f => f.type.startsWith('audio/'));
+  if (midis.length) addMidiFiles(midis);
+  else if (audio) audio.arrayBuffer().then(addSound);
+});
+
+// ---- hangszerek ----
+function renderInstr() {
+  const box = $('instrCards'); box.innerHTML = '';
+  for (const [id, ins] of Object.entries(instruments)) box.append(makeCard({
+    emoji: ins.emoji, title: ins.name, desc: ins.desc, active: id === instrId,
+    badge: id === instrId ? '✔ kiválasztva' : undefined,
+    onClick: () => selectInstr(id),
+    onDelete: ins.dbId === undefined ? null : async () => {
+      if (!confirm(`Biztosan törlöd ezt a hangot: ${ins.name}?`)) return;
+      await dbDel('sounds', ins.dbId); delete instruments[id];
+      if (instrId === id) selectInstr('piano'); else renderInstr();
+    },
+  }));
+}
+async function addSound(data) {
+  let buf;
+  try { buf = prepare(await ac.decodeAudioData(data.slice(0))); } catch { toast('⚠ Ezt a hangfájlt nem tudom lejátszani.'); return; }
+  if (!buf) { toast('⚠ Túl halk vagy üres a felvétel.'); return; }
+  const rec = { name: $('sndName').value.trim() || 'Saját hang', emoji: $('sndEmoji').value.trim() || '🎤', data };
+  try { rec.id = await dbPut('sounds', rec); } catch { toast('⚠ Nem sikerült elmenteni a hangot.'); return; }
+  instruments['c:' + rec.id] = { name: rec.name, emoji: rec.emoji, desc: 'Saját hang', buffer: buf, root: detectRoot(buf), dbId: rec.id };
+  $('sndName').value = '';
+  toast(`✨ ${rec.emoji} ${rec.name} hozzáadva – próbáld ki a billentyűkön!`);
+  selectInstr('c:' + rec.id);
+}
+$('sndFile').onchange = e => { e.target.files[0]?.arrayBuffer().then(addSound); e.target.value = ''; };
+let recorder = null;
+$('recBtn').onclick = async () => {
+  if (recorder) { recorder.stop(); return; }
+  let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+  catch { toast('⚠ Nem sikerült elérni a mikrofont.'); return; }
+  const chunks = [], r = recorder = new MediaRecorder(stream);
+  r.ondataavailable = e => chunks.push(e.data);
+  r.onstop = async () => {
+    stream.getTracks().forEach(tr => tr.stop());
+    recorder = null; $('recBtn').textContent = '🎙 Felvétel'; $('recBtn').classList.remove('rec');
+    await addSound(await new Blob(chunks).arrayBuffer());
+  };
+  r.start(); $('recBtn').textContent = '⏹ Leállítás'; $('recBtn').classList.add('rec');
+  setTimeout(() => r.state === 'recording' && r.stop(), 3000);
+};
+
+// ================= dal betöltése és indítása =================
+function load(listOf, item) {
+  current = item;
+  notes = listOf.filter(n => n.midi >= LO && n.midi <= HI).sort((a, b) => a.time - b.time);
+  dur = notes.reduce((d, n) => Math.max(d, n.time + n.duration), 0);
+  $('songTitle').textContent = item ? item.title : 'Szabad játék';
+  setPlaying(false); seek(-LEAD); resetScore(); scoring = true;
+  const fb = fitBase(notes);
+  if (fb !== null) { base = fb; showOct(); }
+  return fb;
+}
+function openItem(item, listOf = parseItem(item)) {
+  const fb = load(listOf, item);
+  if (item.wait !== undefined) { wait = item.wait; $('wait').classList.toggle('on', wait); }
+  const kb = fb !== null ? `⌨ A gép billentyűzetén oktávváltás nélkül játszható (${rangeText()}).`
+    : '⌨ A gép billentyűzetén közben oktávot kell váltanod (← / →).';
+  $('introTitle').textContent = item.title;
+  const p = $('introText'); p.innerHTML = '';
+  if (item.text) p.innerHTML = item.text; // beépített, megbízható szöveg
+  else p.textContent = `${item.desc}. Tipp: kapcsold be a Megvár módot, és először lassabb tempón gyakorold.`;
+  const s = document.createElement('span'); s.className = 'muted'; s.textContent = kb;
+  p.append(document.createElement('br'), document.createElement('br'), s);
+  show('intro');
+}
+function startSong() { show(null); seek(-LEAD); resetScore(); scoring = true; setPlaying(true); blip(700, 0.1); }
+$('introGo').onclick = startSong;
+$('resAgain').onclick = startSong;
+const nextItem = () => list && current ? list.find((x, i) => i > 0 && (list[i - 1] === current || 'midi:' + list[i - 1].id === current.id)) : null;
+$('resNext').onclick = () => { const n = nextItem(); if (n) n.tracks ? openItem(n) : openMine(n); };
+
+function showResult() {
+  const total = notes.length, acc = total ? score.hit / (total + score.wrong) : 0;
+  const stars = acc >= 0.95 ? 3 : acc >= 0.8 ? 2 : acc >= 0.5 ? 1 : 0;
+  const prev = current ? best[current.id] || 0 : 0;
+  if (current) saveBest(current.id, stars);
+  $('resTitle').textContent = stars === 3 ? 'Hibátlan! 🎉' : stars === 2 ? 'Szép munka!' : stars === 1 ? 'Jó kezdet!' : 'Próbáld újra!';
+  [...$('resStars').children].forEach((el, i) => {
+    el.className = ''; void el.offsetWidth; // animáció újraindítása
+    if (i < stars) { el.className = 'on'; el.style.animationDelay = 0.2 + i * 0.28 + 's'; setTimeout(() => blip(660 * 2 ** (i * 4 / 12), 0.25, 0.08), 200 + i * 280); }
+  });
+  $('resText').innerHTML = `Pontosság: <b>${Math.round(acc * 100)}%</b> · Eltalált hangok: <b>${score.hit}/${total}</b><br>
+    Tökéletes: <b>${score.perfect}</b> · Leghosszabb sorozat: <b>${score.maxCombo}</b> · Rossz leütés: <b>${score.wrong}</b>`
+    + (stars > prev ? '<br><b style="color:var(--warn)">Új rekord!</b>' : '');
+  $('resNext').hidden = !nextItem();
+  show('result');
+  if (stars === 3) confetti();
+}
+
+// ================= vezérlés =================
+function seek(x) {
+  t = x; hit.clear(); waiting = false;
+  next = notes.findIndex(n => n.time >= t); if (next < 0) next = notes.length;
+  missIdx = next;
+}
+function setPlaying(p) {
+  playing = p && notes.length > 0;
+  if (playing && t > dur) { seek(-LEAD); resetScore(); scoring = true; }
+  if (playing) ac.resume();
+  $('play').textContent = playing ? '⏸ Szünet' : '▶ Lejátszás';
+}
+$('play').onclick = () => setPlaying(!playing);
+$('restart').onclick = () => { seek(-LEAD); resetScore(); scoring = true; };
+$('wait').onclick = () => { wait = !wait; $('wait').classList.toggle('on', wait); };
+$('sound').onclick = () => { sound = !sound; $('sound').classList.toggle('on', sound); };
+$('labels').onclick = () => { labels = !labels; $('labels').classList.toggle('on', labels); };
+$('speed').oninput = e => { speed = +e.target.value; $('speedv').textContent = Math.round(speed * 100) + '%'; };
+$('seek').oninput = e => { seek(e.target.value * dur); scoring = false; }; // tekerés után nem értékelünk
+// kattintás után engedjék el a fókuszt, hogy a gép billentyűzete a zongorát vezérelje
+document.querySelectorAll('button').forEach(b => b.addEventListener('click', () => b.blur()));
+document.querySelectorAll('input[type=range]').forEach(r => r.addEventListener('change', () => r.blur()));
+
+// ================= fő ciklus =================
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.1); last = now;
+  let isWaiting = false;
+  if (playing) {
+    let nt = t + dt * speed;
+    if (wait) for (let i = next; i < notes.length && notes[i].time <= nt; i++)
+      if (!hit.has(i)) { nt = Math.max(t, notes[i].time); isWaiting = true; break; }
+    t = nt;
+    while (next < notes.length && notes[next].time < t) {
+      const n = notes[next];
+      // amit eltaláltál, azt nem játssza le duplán
+      if (sound && !hit.has(next)) voice(n.midi, n.velocity ?? 0.7)(ac.currentTime + n.duration / speed);
+      next++;
+    }
+    while (missIdx < notes.length && notes[missIdx].time < t - 0.25) {
+      if (!hit.has(missIdx)) { score.missed++; score.combo = 0; }
+      missIdx++;
+    }
+    if (t > dur + 0.6) { setPlaying(false); if (scoring) showResult(); }
+    $('seek').value = dur ? Math.max(0, t) / dur : 0;
+  }
+  if (isWaiting && !waiting) waitStart = now;
+  waiting = isWaiting;
+  draw(dt);
+  requestAnimationFrame(frame);
+}
+
+// ================= rajzolás =================
+function draw(dt) {
+  const top = keyTop(), pps = top / LOOK;
+  const bg = ctx.createLinearGradient(0, 0, 0, top);
+  bg.addColorStop(0, '#0b0d12'); bg.addColorStop(1, '#151a28');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  for (let m = LO; m <= HI; m++) {
+    if (m % 12 === 0) { ctx.fillStyle = '#252c3d'; ctx.fillRect(keyX[m], 0, 1, top); }
+    else if (m % 12 === 5) { ctx.fillStyle = '#1a2030'; ctx.fillRect(keyX[m], 0, 1, top); }
+  }
+
+  const active = new Map();
+  for (let i = 0; i < notes.length; i++) {
+    const n = notes[i];
+    if (n.time > t + 0.02) break;
+    if (n.time + n.duration >= t) active.set(n.midi, COLORS[n.track % COLORS.length]);
+  }
+
+  // fénycsóva a lenyomott billentyűk fölött
+  for (const m of held) {
+    const col = active.has(m) || !playing ? (active.get(m) || '#5b8cff') : '#ff5d6c';
+    const g = ctx.createLinearGradient(0, top, 0, top - 170);
+    g.addColorStop(0, col + '88'); g.addColorStop(1, col + '00');
+    ctx.fillStyle = g; ctx.fillRect(keyX[m], top - 170, keyW[m], 170);
+  }
+
+  // hulló hangjegyek
+  for (let i = 0; i < notes.length; i++) {
+    const n = notes[i];
+    if (n.time > t + LOOK) break;
+    if (n.time + n.duration < t) continue;
+    const col = COLORS[n.track % COLORS.length];
+    const y1 = top - (n.time - t) * pps, y0 = top - (n.time + n.duration - t) * pps;
+    const x = keyX[n.midi] + 1, w = keyW[n.midi] - 2, h = Math.max(6, y1 - y0);
+    ctx.globalAlpha = hit.has(i) ? 0.35 : 1;
+    ctx.shadowColor = col; ctx.shadowBlur = n.time <= t + 0.08 && !hit.has(i) ? 18 : 0;
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.roundRect(x, y0, w, h, 5); ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(x + 2, y0 + 2, w - 4, Math.min(3, h - 4));
+    if (labels && w >= 11 && h >= 18) {
+      ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.font = `800 ${Math.min(12, w * 0.55)}px ${FONT}`; ctx.textAlign = 'center';
+      ctx.fillText(NAMES[n.midi % 12], x + w / 2, y1 - 5);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ütésvonal
+  pulse = Math.max(0, pulse - dt * 3);
+  const lg = ctx.createLinearGradient(0, top - 26, 0, top);
+  lg.addColorStop(0, 'rgba(255,93,108,0)'); lg.addColorStop(1, `rgba(255,93,108,${0.12 + pulse * 0.35})`);
+  ctx.fillStyle = lg; ctx.fillRect(0, top - 26, W, 26);
+  ctx.fillStyle = `rgba(255,93,108,${0.7 + pulse * 0.3})`; ctx.fillRect(0, top - 2, W, 2);
+
+  // részecskék és feliratok
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.vy += 600 * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt * 1.5;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+    ctx.globalAlpha = p.life; ctx.fillStyle = p.color;
+    ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, 7); ctx.fill();
+  }
+  ctx.textAlign = 'center';
+  for (let i = floaters.length - 1; i >= 0; i--) {
+    const f = floaters[i];
+    f.life -= dt * 1.2; f.y -= dt * 45;
+    if (f.life <= 0) { floaters.splice(i, 1); continue; }
+    ctx.globalAlpha = Math.min(1, f.life * 1.5); ctx.fillStyle = f.color; ctx.font = `800 16px ${FONT}`;
+    ctx.fillText(f.text, f.x, f.y);
+  }
+  ctx.globalAlpha = 1;
+
+  // billentyűzet
+  const depth = m => (press[m] = (press[m] || 0) + ((held.has(m) ? 1 : 0) - (press[m] || 0)) * Math.min(1, dt * 25));
+  const keyColor = (m, baseCol) => {
+    const fl = flash[m];
+    if (fl) { fl.life -= dt * 2.5; if (fl.life <= 0) delete flash[m]; else return '#ff5d6c'; }
+    if (held.has(m)) return active.has(m) ? '#3ecf8e' : playing ? '#ff8a95' : '#7fa3ff';
+    return active.get(m) ?? baseCol;
+  };
+  const label = (m, y, color) => {
+    if (!labels) return;
+    const cx = keyX[m] + keyW[m] / 2, fs = Math.max(7, Math.min(12, keyW[m] * 0.5));
+    ctx.font = `600 ${fs}px ${FONT}`; ctx.textAlign = 'center'; ctx.fillStyle = color;
+    ctx.fillText(NAMES[m % 12] + (m % 12 === 0 ? m / 12 - 1 : ''), cx, y);
+    const code = CODE_AT[m - base];
+    if (code) { ctx.font = `800 ${fs}px ${FONT}`; ctx.fillStyle = '#4f7fff'; ctx.fillText(keyChar(code), cx, y - fs - 4); }
+  };
+  ctx.fillStyle = '#05060a'; ctx.fillRect(0, top, W, kbH);
+  for (let m = LO; m <= HI; m++) if (!isBlack(m)) {
+    const d = depth(m), y = top + d * 3, lip = 6 * (1 - d) + 1;
+    ctx.fillStyle = keyColor(m, '#f3f4f8');
+    ctx.beginPath(); ctx.roundRect(keyX[m] + 0.5, y, keyW[m] - 1.5, kbH - lip - d * 3, [0, 0, 4, 4]); ctx.fill();
+    ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(keyX[m] + 0.5, top + kbH - lip, keyW[m] - 1.5, lip);
+    label(m, top + kbH - lip - 6, '#6b717c');
+  }
+  for (let m = LO; m <= HI; m++) if (isBlack(m)) {
+    const d = depth(m), h = kbH * 0.62, col = keyColor(m, '#1a1d24');
+    ctx.fillStyle = '#07080b';
+    ctx.beginPath(); ctx.roundRect(keyX[m], top, keyW[m], h, [0, 0, 3, 3]); ctx.fill();
+    ctx.fillStyle = col;
+    ctx.beginPath(); ctx.roundRect(keyX[m] + 1.5, top, keyW[m] - 3, h - 7 + d * 5, [0, 0, 3, 3]); ctx.fill();
+    if (col === '#1a1d24') { ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.fillRect(keyX[m] + 2.5, top, 2, h - 10 + d * 5); }
+    label(m, top + h - 12 + d * 5, '#c9ccd3');
+  }
+  const sh = ctx.createLinearGradient(0, top, 0, top + 10);
+  sh.addColorStop(0, 'rgba(0,0,0,.45)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = sh; ctx.fillRect(0, top, W, 10);
+
+  // kijelző
+  ctx.textAlign = 'center';
+  if (!notes.length) {
+    ctx.fillStyle = '#8d95a5'; ctx.font = `600 18px ${FONT}`;
+    ctx.fillText('Szabad játék – játssz bármit, vagy válassz dalt a ☰ Menüben!', W / 2, top / 2);
+  } else {
+    const done = score.hit + score.missed, acc = done + score.wrong ? Math.round(score.hit / (done + score.wrong) * 100) : 100;
+    ctx.textAlign = 'left'; ctx.fillStyle = '#8d95a5'; ctx.font = `600 13px ${FONT}`;
+    ctx.fillText(`✔ ${score.hit} / ${notes.length}   ·   pontosság ${acc}%`, 14, 24);
+    ctx.textAlign = 'center';
+    comboPop = Math.max(0, comboPop - dt * 4);
+    if (score.combo >= 3) {
+      ctx.fillStyle = '#ffcf5a'; ctx.font = `800 ${Math.round(32 * (1 + comboPop * 0.35))}px ${FONT}`;
+      ctx.fillText(`${score.combo}×`, W / 2, 48);
+      ctx.font = `600 12px ${FONT}`; ctx.fillStyle = '#8d95a5'; ctx.fillText('sorozat', W / 2, 66);
+    }
+    if (waiting) {
+      ctx.fillStyle = '#ffcf5a'; ctx.font = `800 17px ${FONT}`;
+      ctx.fillText('Nyomd le a világító hangokat!', W / 2, top - 40);
+    } else if (!playing && t <= -LEAD + 0.01) {
+      ctx.fillStyle = '#8d95a5'; ctx.font = `600 16px ${FONT}`;
+      ctx.fillText('Szóköz: indítás', W / 2, top / 2);
+    }
+  }
+}
+
+layout();
+showInstr();
+requestAnimationFrame(frame);
+show('home');
+// telepíthető app + automatikus frissítés: a service worker mindig a legfrissebb verziót tölti
+if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
